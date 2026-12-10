@@ -1,6 +1,6 @@
 import { dataStore, ENTITY_TYPE_LABELS, EDGE_REL_LABELS } from '../core/data-store.js';
 import { FACTION_COLORS, getFactionSvgMarkup, getMissionIconSvg } from './icons.js';
-import { POLARITY_LABELS, createModCardElement, createArcaneCardElement } from './mod-card.js';
+import { POLARITY_LABELS, getPolaritySvg, createModCardElement, createArcaneCardElement } from './mod-card.js';
 
 const REFINEMENT_TABS = [
   { id: 'intact', label: '完整' },
@@ -711,23 +711,26 @@ export class InspectorView {
       legendary: '傳奇 / Prime',
     };
 
-    this.emblemEl.innerHTML = `<span style="font-size:16px;">◈</span>`;
+    this.emblemEl.innerHTML = getPolaritySvg(mod.polarityId, 20) || `<span style="font-size:16px;">◈</span>`;
     this.emblemEl.style.color = '#2dd4bf';
-    this.kickerEl.textContent = `MOD // ${mod.compatName || mod.slotGroup.toUpperCase()} // ${rarityLabels[mod.rarityId] || mod.rarityId}`;
+    this.kickerEl.textContent = `MOD // ${mod.compatNameTc || mod.compatName || mod.slotGroup.toUpperCase()} // ${rarityLabels[mod.rarityId] || mod.rarityId}`;
     this.titleEl.textContent = mod.nameTc;
 
     let currentRank = mod.maxRank || 0;
+    const polGlyph = getPolaritySvg(mod.polarityId, 15);
     this.bodyEl.innerHTML = `
-      <div id="ins-mod-card-host" style="max-width:270px;margin:0 auto;width:100%;"></div>
+      <div id="ins-mod-card-host" style="max-width:225px;margin:0 auto;width:100%;"></div>
       <div class="telemetry-strip">
-        <div class="tele-cell"><span class="tele-label">極性</span><span class="tele-value">${POLARITY_LABELS[mod.polarityId] || mod.polarityId}</span></div>
+        <div class="tele-cell"><span class="tele-label">極性</span><span class="tele-value" style="display:inline-flex;align-items:center;gap:5px;">${polGlyph}${POLARITY_LABELS[mod.polarityId] || mod.polarityId}</span></div>
         <div class="tele-cell"><span class="tele-label">容量範圍</span><span class="tele-value">${mod.baseDrain} → ${mod.baseDrain + mod.maxRank}</span></div>
         <div class="tele-cell"><span class="tele-label">最高等級</span><span class="tele-value">Rank ${mod.maxRank}</span></div>
       </div>
+      <div id="ins-mod-full-stats" class="detail-desc"></div>
     `;
 
     const renderInteractiveCard = () => {
       const host = this.bodyEl.querySelector('#ins-mod-card-host');
+      const fullStatsEl = this.bodyEl.querySelector('#ins-mod-full-stats');
       if (!host) return;
       host.innerHTML = '';
       const card = createModCardElement(mod, {
@@ -741,6 +744,13 @@ export class InspectorView {
       });
       card.style.cursor = 'default';
       host.appendChild(card);
+
+      if (fullStatsEl) {
+        const stats = mod.rankStatsTc?.[currentRank] || mod.statsMaxTc || [];
+        fullStatsEl.textContent = stats.length
+          ? `【等級 ${currentRank} 完整效果】\n${stats.join('\n')}`
+          : `${mod.compatNameTc || 'MOD'}（${mod.nameEn}）`;
+      }
     };
     renderInteractiveCard();
 
@@ -772,7 +782,7 @@ export class InspectorView {
     }
     this.emblemEl.innerHTML = `<span style="font-size:17px;">✦</span>`;
     this.emblemEl.style.color = '#e879f9';
-    this.kickerEl.textContent = `ARCANE // ${arcane.typeEn || arcane.slotGroup.toUpperCase()}`;
+    this.kickerEl.textContent = `ARCANE // ${arcane.typeTc || arcane.typeEn || arcane.slotGroup.toUpperCase()}`;
     this.titleEl.textContent = arcane.nameTc;
 
     this.bodyEl.innerHTML = `<div id="ins-arcane-card-host"></div>`;

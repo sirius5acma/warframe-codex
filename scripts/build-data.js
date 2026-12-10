@@ -33,6 +33,7 @@ const SOURCES = {
   wfcdMelee: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Melee.json',
   wfcdMods: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Mods.json',
   wfcdArcanes: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Arcanes.json',
+  wfcdI18nTc: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/i18n/tc.json',
 };
 
 async function main() {
@@ -124,6 +125,7 @@ async function main() {
   const modsRes = buildModsAndArcanes({
     wfcdMods: fetched.wfcdMods.data,
     wfcdArcanes: fetched.wfcdArcanes.data,
+    wfcdI18nTc: fetched.wfcdI18nTc.data,
     exportUpgrades: fetched.exportUpgrades.data,
     i18n,
   });

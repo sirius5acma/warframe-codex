@@ -1,92 +1,130 @@
 /* ============================================================================
-   100% Traditional Chinese Dynamic Warframe MOD Card & Build Simulator Styles
+   100% Traditional Chinese Vertical Portrait Warframe MOD Card & Build Simulator
 ============================================================================ */
 
-/* --- Dynamic MOD Card --- */
+/* Official Warframe Polarity Glyph Mask (inherits currentColor cleanly) */
+.wf-pol-icon {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.wf-pol-icon.pol-madurai   { -webkit-mask-image: url('../assets/images/polarities/madurai.png');   mask-image: url('../assets/images/polarities/madurai.png'); }
+.wf-pol-icon.pol-vazarin   { -webkit-mask-image: url('../assets/images/polarities/vazarin.png');   mask-image: url('../assets/images/polarities/vazarin.png'); }
+.wf-pol-icon.pol-naramon   { -webkit-mask-image: url('../assets/images/polarities/naramon.png');   mask-image: url('../assets/images/polarities/naramon.png'); }
+.wf-pol-icon.pol-zenurik   { -webkit-mask-image: url('../assets/images/polarities/zenurik.png');   mask-image: url('../assets/images/polarities/zenurik.png'); }
+.wf-pol-icon.pol-unairu    { -webkit-mask-image: url('../assets/images/polarities/unairu.png');    mask-image: url('../assets/images/polarities/unairu.png'); }
+.wf-pol-icon.pol-penjaga   { -webkit-mask-image: url('../assets/images/polarities/penjaga.png');   mask-image: url('../assets/images/polarities/penjaga.png'); }
+.wf-pol-icon.pol-umbra     { -webkit-mask-image: url('../assets/images/polarities/umbra.png');     mask-image: url('../assets/images/polarities/umbra.png'); }
+.wf-pol-icon.pol-universal { -webkit-mask-image: url('../assets/images/polarities/universal.png'); mask-image: url('../assets/images/polarities/universal.png'); }
+.wf-pol-icon.pol-aura      { -webkit-mask-image: url('../assets/images/polarities/aura.png');      mask-image: url('../assets/images/polarities/aura.png'); }
+
+/* --- Authentic Vertical Portrait Warframe MOD Card (~2:3 Ratio) --- */
 .wf-mod-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  border-radius: 6px;
+  border-radius: 7px;
   overflow: hidden;
-  background: linear-gradient(180deg, #101726 0%, #090d18 100%);
+  background: linear-gradient(180deg, #131c2e 0%, #090e1a 60%, #060912 100%);
   border: 2px solid #9ca3af;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.68), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   cursor: pointer;
   transition: transform 0.18s var(--ease-wf), box-shadow 0.18s ease, border-color 0.18s ease;
-  min-height: 220px;
+  min-height: 298px;
 }
 
 .wf-mod-card.compact {
-  min-height: 192px;
+  min-height: 256px;
 }
 
 .wf-mod-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.78);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.82), 0 0 14px rgba(110, 231, 249, 0.18);
 }
 
 .wf-mod-card.already-installed {
   opacity: 0.45;
-  filter: grayscale(0.4);
+  filter: grayscale(0.45);
 }
 
 /* Authentic Rarity Borders & Accents */
-.wf-mod-card.rarity-common    { border-color: #c68642; --mod-accent: #e0a060; }
-.wf-mod-card.rarity-uncommon  { border-color: #cbd5e1; --mod-accent: #e2e8f0; }
-.wf-mod-card.rarity-rare      { border-color: #eab308; --mod-accent: #fde047; }
+.wf-mod-card.rarity-common    { border-color: #c8864c; --mod-accent: #e8b078; --mod-bar: rgba(200, 134, 76, 0.35); }
+.wf-mod-card.rarity-uncommon  { border-color: #cbd5e1; --mod-accent: #eef2f6; --mod-bar: rgba(203, 213, 225, 0.3); }
+.wf-mod-card.rarity-rare      { border-color: #eab308; --mod-accent: #fde047; --mod-bar: rgba(234, 179, 8, 0.35); }
 .wf-mod-card.rarity-legendary {
-  border-color: #e2e8f0;
-  --mod-accent: #f8fafc;
-  box-shadow: 0 0 16px rgba(226, 232, 240, 0.25), 0 6px 18px rgba(0, 0, 0, 0.65);
+  border-color: #f1f5f9;
+  --mod-accent: #ffffff;
+  --mod-bar: rgba(241, 245, 249, 0.45);
+  box-shadow: 0 0 18px rgba(226, 232, 240, 0.28), 0 8px 22px rgba(0, 0, 0, 0.7);
 }
 .wf-mod-card.rarity-umbra {
   border-color: #f59e0b;
   --mod-accent: #fcd34d;
-  background: linear-gradient(180deg, #1b1710 0%, #090807 100%);
+  --mod-bar: rgba(245, 158, 11, 0.45);
+  background: linear-gradient(180deg, #211b11 0%, #0d0a07 65%, #070604 100%);
 }
 
+/* Tall Portrait Illustration Window so MOD artwork is clear & recognizable */
 .mod-card-art-wrap {
   position: relative;
-  height: 82px;
-  background: #0a101e;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  min-height: 132px;
+  background: radial-gradient(circle at 50% 40%, #152238 0%, #080d18 100%);
   overflow: hidden;
   flex-shrink: 0;
+  border-bottom: 1px solid var(--mod-bar, rgba(255, 255, 255, 0.16));
 }
 
 .wf-mod-card.compact .mod-card-art-wrap {
-  height: 68px;
+  aspect-ratio: 4 / 3;
+  min-height: 108px;
 }
 
 .mod-card-art {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 22%;
+  object-position: center 18%;
   display: block;
 }
 
 .mod-card-art-fade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(6, 9, 19, 0.15) 0%, rgba(9, 13, 24, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(6, 9, 19, 0.08) 0%, rgba(6, 9, 19, 0.05) 55%, rgba(9, 14, 26, 0.88) 100%);
 }
 
 .mod-drain-badge {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 6px;
+  right: 6px;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
-  background: rgba(6, 10, 20, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 3px;
+  gap: 4px;
+  padding: 3px 7px;
+  background: rgba(5, 9, 18, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: #f8fbff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+.mod-drain-pol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .mod-drain-badge.drain-match    { color: #4ade80; border-color: #4ade80; }
@@ -94,29 +132,37 @@
 
 .mod-exilus-tag {
   position: absolute;
-  top: 5px;
-  left: 5px;
+  top: 6px;
+  left: 6px;
   font-size: 10.5px;
-  padding: 1px 6px;
-  background: rgba(110, 231, 249, 0.22);
-  border: 1px solid rgba(110, 231, 249, 0.55);
-  color: #cffafe;
+  font-weight: 600;
+  padding: 2px 6px;
+  background: rgba(14, 116, 144, 0.72);
+  border: 1px solid rgba(110, 231, 249, 0.65);
+  color: #ecfeff;
+  border-radius: 3px;
 }
 
 .mod-card-remove {
   position: absolute;
-  bottom: 5px;
-  right: 5px;
+  bottom: 6px;
+  right: 6px;
   width: 22px;
   height: 22px;
-  background: rgba(127, 29, 29, 0.85);
+  background: rgba(127, 29, 29, 0.88);
   border: 1px solid #f87171;
   color: #fee2e2;
   font-size: 12px;
+  border-radius: 3px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.mod-card-remove:hover {
+  background: #dc2626;
+  color: #fff;
 }
 
 .mod-card-remove.static-remove {
@@ -125,16 +171,16 @@
 }
 
 .mod-card-body {
-  padding: 6px 9px 4px;
+  padding: 8px 9px 6px;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   text-align: center;
 }
 
 .mod-card-name {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--mod-accent, #f2da9f);
   line-height: 1.25;
@@ -145,20 +191,40 @@
 
 .mod-card-stats {
   font-size: 11.5px;
-  line-height: 1.4;
-  color: #dbe7f7;
+  line-height: 1.42;
+  color: #e2edf9;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+.wf-mod-card.compact .mod-card-stats {
+  font-size: 11px;
+  -webkit-line-clamp: 3;
 }
 
 .mod-card-footer {
   padding: 5px 7px 7px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(4, 7, 15, 0.55);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 5px;
+}
+
+.mod-card-compat {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .mod-pips-row {
@@ -172,7 +238,7 @@
 .mod-pips {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 2.5px;
   flex-wrap: nowrap;
   justify-content: center;
 }
@@ -213,7 +279,7 @@
 }
 
 .mod-source-btn {
-  padding: 2px 8px;
+  padding: 2px 9px;
   font-size: 11px;
   background: rgba(167, 139, 250, 0.14);
   border: 1px solid rgba(167, 139, 250, 0.45);
@@ -229,12 +295,12 @@
 /* --- Dynamic Arcane Card --- */
 .wf-arcane-card {
   padding: 10px 11px;
-  background: linear-gradient(135deg, rgba(28, 18, 42, 0.9), rgba(10, 15, 28, 0.94));
+  background: linear-gradient(135deg, rgba(28, 18, 42, 0.92), rgba(10, 15, 28, 0.95));
   border: 1.5px solid rgba(232, 121, 249, 0.48);
-  border-radius: 6px;
+  border-radius: 7px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
   transition: all 0.18s ease;
 }
@@ -255,8 +321,8 @@
 }
 
 .arcane-card-img {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -277,14 +343,14 @@
 
 .arcane-card-stats {
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.48;
   color: #e2e8f0;
 }
 
 /* --- Interactive Build Simulator Modal --- */
 .builder-drawer {
-  width: min(1320px, 98vw);
-  height: min(90vh, 880px);
+  width: min(1360px, 98vw);
+  height: min(92vh, 920px);
   background: var(--wf-panel-strong);
   border: 1px solid rgba(217, 184, 120, 0.45);
   border-top: 2px solid var(--accent-primary);
@@ -344,12 +410,12 @@
 .builder-workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: 1.35fr 0.95fr;
+  grid-template-columns: 1.38fr 0.92fr;
   overflow: hidden;
 }
 
 .builder-left {
-  padding: 16px 18px;
+  padding: 14px 16px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -369,19 +435,19 @@
 .builder-top-slots {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 9px;
 }
 
 .builder-main-slots {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 9px;
 }
 
 .builder-slot {
   background: rgba(11, 17, 32, 0.78);
   border: 1px solid rgba(217, 184, 120, 0.22);
-  border-radius: 6px;
+  border-radius: 7px;
   padding: 6px;
   display: flex;
   flex-direction: column;
@@ -417,8 +483,8 @@
 }
 
 .slot-pol-btn {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -427,22 +493,28 @@
   color: var(--wf-cyan);
   cursor: pointer;
   flex-shrink: 0;
+  border-radius: 3px;
 }
 
 .slot-pol-btn:hover {
-  background: rgba(110, 231, 249, 0.18);
+  background: rgba(110, 231, 249, 0.2);
 }
 
 .builder-slot-empty {
-  min-height: 108px;
+  min-height: 158px;
   border: 1px dashed rgba(217, 184, 120, 0.26);
+  border-radius: 5px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   color: var(--text-muted);
-  font-size: 19px;
+  font-size: 20px;
+}
+
+.builder-slot.arcane-slot .builder-slot-empty {
+  min-height: 120px;
 }
 
 .builder-slot-empty small {
@@ -453,8 +525,8 @@
   flex: 1;
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 11px;
   align-content: start;
   padding-right: 4px;
 }
@@ -470,7 +542,8 @@
     grid-template-columns: 1fr;
     overflow-y: auto;
   }
+  .builder-top-slots,
   .builder-main-slots {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

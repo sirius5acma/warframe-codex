@@ -1,7 +1,7 @@
 {
-  "version": "7b0eebf1b584",
-  "sourceHash": "7b0eebf1b58499c839c9d775e84cfd82",
-  "generatedAt": "2026-12-10T22:32:06.391Z",
+  "version": "3ac7d83dd217",
+  "sourceHash": "3ac7d83dd217c3e087f1862d103d8812",
+  "generatedAt": "2026-12-10T22:44:17.767Z",
   "latestChangelogId": "site-v1.2-mod-builder",
   "stats": {
     "planets": 29,
@@ -14,8 +14,8 @@
     "weapons": 618,
     "pendingWeaponsAdded": 2,
     "mods": 1222,
-    "arcanes": 172,
-    "entities": 5279,
+    "arcanes": 168,
+    "entities": 5275,
     "directedEdges": 29360,
     "items": 1942,
     "missingTranslations": 3
