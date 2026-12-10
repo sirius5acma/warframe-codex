@@ -1,0 +1,31 @@
+name: 自動更新 Warframe 純 ID 資料庫
+
+on:
+  schedule:
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-data:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 執行純 ID 資料建置腳本
+        run: npm run build:data
+
+      - name: 自動提交更新的 data/ 索引
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore(data): 自動更新 Warframe 純 ID 圖譜資料庫"
+          file_pattern: "data/*.json"

@@ -1,0 +1,285 @@
+import { dataStore, ENTITY_TYPE_LABELS } from '../core/data-store.js';
+
+/**
+ * Global Omnibox Search + Pure-ID Catalog Browse Drawer (Warframes / Weapons / Relics)
+ * Every filter attribute uses strict IDs (all / prime / normal / primary / secondary / melee / zaw / lith / active / vaulted).
+ */
+export class CatalogAndOmniboxController {
+  constructor({ onSelectEntity }) {
+    this.onSelectEntity = onSelectEntity;
+
+    // Omnibox DOM
+    this.omniWrap = document.getElementById('omnibox-wrap');
+    this.omniInput = document.getElementById('omnibox-input');
+    this.omniClear = document.getElementById('omnibox-clear');
+    this.omniResults = document.getElementById('omnibox-results');
+
+    // Catalog Drawer DOM
+    this.backdrop = document.getElementById('catalog-backdrop');
+    this.kickerEl = document.getElementById('catalog-kicker');
+    this.titleEl = document.getElementById('catalog-title');
+    this.countEl = document.getElementById('catalog-count');
+    this.searchEl = document.getElementById('catalog-search-input');
+    this.primaryFiltersEl = document.getElementById('catalog-primary-filters');
+    this.secondaryFiltersEl = document.getElementById('catalog-secondary-filters');
+    this.gridEl = document.getElementById('catalog-grid');
+
+    this.activeCatalog = null; // 'warframes' | 'weapons' | 'relics'
+    this.primaryFilter = 'all';
+    this.secondaryFilter = 'all';
+    this.catalogData = [];
+
+    this.bindOmnibox();
+    this.bindCatalogDrawer();
+  }
+
+  bindOmnibox() {
+    this.omniInput.addEventListener('input', () => {
+      const q = this.omniInput.value.trim();
+      this.omniClear.classList.toggle('hidden', !q);
+      if (!q) {
+        this.omniResults.classList.add('hidden');
+        this.omniResults.innerHTML = '';
+        return;
+      }
+
+      const matches = dataStore.searchEntities(q, 18);
+      if (matches.length === 0) {
+        this.omniResults.innerHTML = `<div style="padding:12px;font-size:12px;color:var(--text-muted);text-align:center;">找不到符合「${q}」的星系物件</div>`;
+        this.omniResults.classList.remove('hidden');
+        return;
+      }
+
+      this.omniResults.innerHTML = '';
+      matches.forEach((m) => {
+        const row = document.createElement('div');
+        row.className = 'omnibox-item';
+        row.innerHTML = `
+          <div class="omnibox-item-main">
+            <div class="omnibox-item-title">${m.nameTc}</div>
+            <div class="omnibox-item-sub">${m.nameEn}${m.sub ? ` · ${m.sub}` : ''}</div>
+          </div>
+          <span class="type-pill type-${m.type}">${ENTITY_TYPE_LABELS[m.type] || m.type}</span>
+        `;
+        row.addEventListener('click', () => {
+          this.omniResults.classList.add('hidden');
+          this.omniInput.blur();
+          this.onSelectEntity?.(m.id);
+        });
+        this.omniResults.appendChild(row);
+      });
+      this.omniResults.classList.remove('hidden');
+    });
+
+    this.omniClear.addEventListener('click', () => {
+      this.omniInput.value = '';
+      this.omniClear.classList.add('hidden');
+      this.omniResults.classList.add('hidden');
+      this.omniInput.focus();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!this.omniWrap.contains(e.target)) {
+        this.omniResults.classList.add('hidden');
+      }
+    });
+  }
+
+  bindCatalogDrawer() {
+    document.querySelectorAll('.btn-open-catalog').forEach((btn) => {
+      btn.addEventListener('click', () => this.openCatalog(btn.dataset.catalog));
+    });
+
+    document.getElementById('btn-close-catalog').addEventListener('click', () => this.closeCatalog());
+    this.backdrop.addEventListener('click', (e) => {
+      if (e.target === this.backdrop) this.closeCatalog();
+    });
+
+    this.searchEl.addEventListener('input', () => this.renderCatalogGrid());
+  }
+
+  isCatalogOpen() {
+    return this.backdrop.classList.contains('open');
+  }
+
+  closeCatalog() {
+    this.backdrop.classList.remove('open');
+    this.backdrop.setAttribute('aria-hidden', 'true');
+  }
+
+  async openCatalog(catalogType) {
+    this.activeCatalog = catalogType;
+    this.primaryFilter = 'all';
+    this.secondaryFilter = 'all';
+    this.searchEl.value = '';
+
+    this.backdrop.classList.add('open');
+    this.backdrop.setAttribute('aria-hidden', 'false');
+    this.gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--wf-cyan);padding:40px;">讀取純 ID 資料庫中...</div>`;
+
+    const rawMap = await dataStore.loadCatalog(catalogType);
+    this.catalogData = Object.values(rawMap).sort((a, b) => (a.nameEn || '').localeCompare(b.nameEn || ''));
+
+    this.setupCatalogFilters(catalogType);
+    this.renderCatalogGrid();
+    setTimeout(() => this.searchEl.focus(), 60);
+  }
+
+  setupCatalogFilters(catalogType) {
+    const configs = {
+      warframes: {
+        kicker: 'WARFRAME ARCHIVE',
+        title: '戰甲圖鑑（點擊進入互動關聯星雲）',
+        primary: [
+          { id: 'all', label: '全部戰甲' },
+          { id: 'prime', label: 'Prime 系列' },
+          { id: 'normal', label: '普版系列' },
+        ],
+        secondary: null,
+      },
+      weapons: {
+        kicker: 'ARSENAL ARCHIVE',
+        title: '軍械武器庫（點擊進入互動關聯星雲）',
+        primary: [
+          { id: 'all', label: '全部武器' },
+          { id: 'primary', label: '主武器' },
+          { id: 'secondary', label: '次要武器' },
+          { id: 'melee', label: '近戰武器' },
+          { id: 'zaw', label: 'Zaw 組件' },
+        ],
+        secondary: null,
+      },
+      relics: {
+        kicker: 'VOID RELIC ARCHIVE',
+        title: '虛空遺物庫（點擊追蹤獎勵與掉落節點）',
+        primary: [
+          { id: 'all', label: '全部紀元' },
+          { id: 'lith', label: '古紀' },
+          { id: 'meso', label: '前紀' },
+          { id: 'neo', label: '中紀' },
+          { id: 'axi', label: '後紀' },
+          { id: 'requiem', label: '鎮魂' },
+        ],
+        secondary: [
+          { id: 'all', label: '所有狀態' },
+          { id: 'active', label: '可掉落' },
+          { id: 'vaulted', label: '已入庫' },
+        ],
+      },
+    };
+
+    const cfg = configs[catalogType];
+    this.kickerEl.textContent = cfg.kicker;
+    this.titleEl.textContent = cfg.title;
+
+    this.primaryFiltersEl.innerHTML = cfg.primary
+      .map((f) => `<button type="button" class="filter-tab ${f.id === 'all' ? 'active' : ''}" data-filter-id="${f.id}">${f.label}</button>`)
+      .join('');
+    this.primaryFiltersEl.querySelectorAll('.filter-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.primaryFilter = btn.dataset.filterId;
+        this.primaryFiltersEl.querySelectorAll('.filter-tab').forEach((b) => b.classList.toggle('active', b === btn));
+        this.renderCatalogGrid();
+      });
+    });
+
+    if (cfg.secondary) {
+      this.secondaryFiltersEl.classList.remove('hidden');
+      this.secondaryFiltersEl.innerHTML = cfg.secondary
+        .map((f) => `<button type="button" class="filter-tab ${f.id === 'all' ? 'active' : ''}" data-status-id="${f.id}">${f.label}</button>`)
+        .join('');
+      this.secondaryFiltersEl.querySelectorAll('.filter-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.secondaryFilter = btn.dataset.statusId;
+          this.secondaryFiltersEl.querySelectorAll('.filter-tab').forEach((b) => b.classList.toggle('active', b === btn));
+          this.renderCatalogGrid();
+        });
+      });
+    } else {
+      this.secondaryFiltersEl.classList.add('hidden');
+      this.secondaryFiltersEl.innerHTML = '';
+    }
+  }
+
+  renderCatalogGrid() {
+    const q = this.searchEl.value.trim().toLowerCase();
+    const filtered = this.catalogData.filter((item) => {
+      if (this.activeCatalog === 'warframes') {
+        if (this.primaryFilter !== 'all' && item.variantId !== this.primaryFilter) return false;
+      } else if (this.activeCatalog === 'weapons') {
+        if (this.primaryFilter !== 'all' && item.categoryId !== this.primaryFilter) return false;
+      } else if (this.activeCatalog === 'relics') {
+        if (this.primaryFilter !== 'all' && item.eraId !== this.primaryFilter) return false;
+        if (this.secondaryFilter !== 'all' && item.statusId !== this.secondaryFilter) return false;
+      }
+
+      if (!q) return true;
+      const baseMatch =
+        (item.nameTc || '').toLowerCase().includes(q) ||
+        (item.nameEn || '').toLowerCase().includes(q) ||
+        (item.typeTc || '').toLowerCase().includes(q);
+      if (baseMatch) return true;
+      if (this.activeCatalog === 'relics' && Array.isArray(item.rewards)) {
+        return item.rewards.some((r) => (r.nameTc || '').toLowerCase().includes(q) || (r.nameEn || '').toLowerCase().includes(q));
+      }
+      return false;
+    });
+
+    this.countEl.textContent = String(filtered.length);
+    this.gridEl.innerHTML = '';
+
+    if (filtered.length === 0) {
+      this.gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:40px;">找不到符合條件的項目。</div>`;
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    filtered.slice(0, 240).forEach((item) => {
+      const card = document.createElement('div');
+      card.className = 'catalog-card';
+
+      let imgHtml = '';
+      let subText = item.nameEn;
+      let metaText = '';
+      let entityKey = '';
+
+      if (this.activeCatalog === 'warframes') {
+        entityKey = `wf:${item.id}`;
+        if (item.imageName) imgHtml = `<img src="https://cdn.warframestat.us/img/${item.imageName}" loading="lazy" alt="${item.nameEn}" onerror="this.style.display='none'" />`;
+        metaText = item.variantId === 'prime' ? `Prime · MR ${item.mr}` : `MR ${item.mr}`;
+      } else if (this.activeCatalog === 'weapons') {
+        entityKey = `wpn:${item.id}`;
+        if (item.imageName) imgHtml = `<img src="https://cdn.warframestat.us/img/${item.imageName}" loading="lazy" alt="${item.nameEn}" onerror="this.style.display='none'" />`;
+        subText = `${item.categoryTc} · ${item.typeTc}`;
+        metaText = `專精 ${item.mr} 段`;
+      } else if (this.activeCatalog === 'relics') {
+        entityKey = `relic:${item.id}`;
+        imgHtml = `<img src="./assets/images/relics/${item.eraId}.png" loading="lazy" alt="${item.eraEn}" onerror="this.style.display='none'" />`;
+        subText = `${item.eraTc}遺物`;
+        metaText = item.statusTc;
+      }
+
+      card.innerHTML = `
+        ${imgHtml}
+        <div class="catalog-card-title">${item.nameTc}</div>
+        <div class="catalog-card-sub">${subText}</div>
+        <div class="catalog-card-meta">${metaText}</div>
+      `;
+
+      card.addEventListener('click', () => {
+        this.closeCatalog();
+        this.onSelectEntity?.(entityKey);
+      });
+      frag.appendChild(card);
+    });
+
+    if (filtered.length > 240) {
+      const note = document.createElement('div');
+      note.style.cssText = 'grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:12px;padding:12px;';
+      note.textContent = `目前顯示前 240 筆，請輸入關鍵字進一步縮小範圍（共 ${filtered.length} 筆）`;
+      frag.appendChild(note);
+    }
+
+    this.gridEl.appendChild(frag);
+  }
+}

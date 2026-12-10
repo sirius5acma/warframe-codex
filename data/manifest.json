@@ -1,0 +1,18 @@
+{
+  "version": "e847a0f2e534",
+  "sourceHash": "e847a0f2e534b5bc85a386b359856b54",
+  "generatedAt": "2026-12-10T20:34:30.606Z",
+  "stats": {
+    "planets": 29,
+    "nodes": 341,
+    "matchedMissionDrops": 242,
+    "resourcesLinked": 205,
+    "relics": 835,
+    "warframes": 119,
+    "weapons": 616,
+    "entities": 4123,
+    "directedEdges": 29344,
+    "items": 2183,
+    "missingTranslations": 18
+  }
+}

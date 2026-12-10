@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warframe Codex — 始源星系 3D 星圖與物件關聯星雲</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23060913'/%3E%3Cpath fill='%23f2da9f' d='M50 8C56 26 60 40 50 56 40 40 44 26 50 8ZM50 58C39 46 28 32 16 26 22 44 33 58 47 68ZM50 58C61 46 72 32 84 26 78 44 67 58 53 68ZM50 66L57 79 50 93 43 79Z'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles/tokens.css" />
+  <link rel="stylesheet" href="./styles/app.css" />
+  <script src="https://cdn.jsdelivr.net/npm/force-graph@1.47.4/dist/force-graph.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Boot Loader -->
+  <div id="boot-overlay" class="boot-overlay">
+    <div class="boot-spinner"></div>
+    <div class="boot-text" id="boot-text">正在連線至始源中樞資料庫...</div>
+  </div>
+
+  <!-- Stage 1: 3D WebGL Star Chart -->
+  <div id="canvas-container" class="stage-layer" aria-label="Warframe 始源星系 3D 互動星圖"></div>
+
+  <!-- 2D Projected Planet Name Labels (Star Chart Mode) -->
+  <div id="labels-layer" class="labels-layer visible" aria-hidden="true"></div>
+
+  <!-- Stage 2: Interactive Object-to-Object Link Graph -->
+  <section id="graph-stage" class="stage-layer" aria-label="Warframe 互動式物件關聯星雲">
+    <div id="graph-canvas"></div>
+
+    <div class="graph-hud-top">
+      <div id="trail-bar" class="wf-panel trail-bar">
+        <span class="trail-label">穿梭軌跡</span>
+      </div>
+    </div>
+
+    <div class="graph-controls">
+      <button id="btn-graph-recenter" class="wf-icon-btn" type="button" title="置中縮放">置中視角</button>
+      <button id="btn-graph-to-3d" class="wf-btn btn-gold" type="button">返回 3D 星圖</button>
+    </div>
+
+    <div class="wf-panel graph-legend">
+      <span class="legend-item"><span class="legend-dot" style="background: var(--type-warframe); color: var(--type-warframe);"></span>戰甲</span>
+      <span class="legend-item"><span class="legend-dot" style="background: var(--type-weapon); color: var(--type-weapon);"></span>武器</span>
+      <span class="legend-item"><span class="legend-dot" style="background: var(--type-relic); color: var(--type-relic);"></span>遺物</span>
+      <span class="legend-item"><span class="legend-dot" style="background: var(--type-item); color: var(--type-item);"></span>材料／部件</span>
+      <span class="legend-item"><span class="legend-dot" style="background: var(--type-node); color: var(--type-node);"></span>任務節點</span>
+      <span class="legend-item"><span class="legend-dot" style="background: var(--type-planet); color: var(--type-planet);"></span>星域</span>
+    </div>
+  </section>
+
+  <!-- Subtle Vignette -->
+  <div class="hud-vignette" aria-hidden="true"></div>
+
+  <!-- Hover Floating Tooltip (3D Planet or Mission Node) -->
+  <div id="hover-tooltip" class="hover-tooltip" role="tooltip" aria-hidden="true">
+    <span class="tooltip-emblem" id="tooltip-emblem"></span>
+    <div class="tooltip-text">
+      <div class="tooltip-title" id="tooltip-title"></div>
+      <div class="tooltip-meta" id="tooltip-meta"></div>
+    </div>
+  </div>
+
+  <!-- Top Unified Navigation HUD Bar -->
+  <header class="hud-top-bar">
+    <div class="hud-left-cluster">
+      <div class="wf-panel brand-bar" id="btn-brand-home" title="返回 3D 始源星系總覽">
+        <span class="lotus-badge" id="brand-lotus" aria-hidden="true"></span>
+        <div>
+          <div class="brand-kicker">WARFRAME CODEX // PURE-ID GRAPH</div>
+          <h1 class="brand-title">始源中樞互動星圖</h1>
+          <div class="brand-stats" id="galaxy-stats">載入純 ID 圖譜中...</div>
+        </div>
+      </div>
+
+      <!-- Global Omnibox Search (Warframes / Weapons / Relics / Nodes / Resources / Planets) -->
+      <div class="omnibox-wrap" id="omnibox-wrap">
+        <div class="omnibox-input-row">
+          <span class="omnibox-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="M21 21l-4.35-4.35"></path>
+            </svg>
+          </span>
+          <input
+            id="omnibox-input"
+            class="omnibox-input"
+            type="text"
+            placeholder="全域搜尋戰甲、武器、遺物、材料、節點..."
+            autocomplete="off"
+          />
+          <button id="omnibox-clear" class="omnibox-clear hidden" type="button" aria-label="清除搜尋">✕</button>
+        </div>
+        <div id="omnibox-results" class="omnibox-results hidden"></div>
+      </div>
+    </div>
+
+    <div class="hud-center-cluster">
+      <button id="btn-mode-starchart" class="wf-icon-btn active" type="button" data-mode="starchart">3D 星圖</button>
+      <button id="btn-mode-graph" class="wf-icon-btn" type="button" data-mode="graph">關聯星雲</button>
+      <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="warframes">戰甲圖鑑</button>
+      <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="weapons">軍械庫</button>
+      <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="relics">虛空遺物</button>
+    </div>
+
+    <div class="hud-right-cluster" id="hud-top-right">
+      <button id="btn-region-layer" class="wf-icon-btn" type="button" title="切換始源星系或九重天（銳捷號）">
+        <span id="region-layer-label">始源星系</span>
+      </button>
+      <button id="btn-steel-path" class="wf-btn btn-steel" type="button" title="切換一般星圖或鋼韌之道（等級 +100）">
+        <span class="steel-diamond" aria-hidden="true"></span>
+        <span id="steel-path-label">一般星圖</span>
+      </button>
+      <button id="btn-toggle-labels" class="wf-icon-btn active" type="button" title="顯示或隱藏星名">星名</button>
+      <button id="btn-toggle-orbit" class="wf-icon-btn" type="button" title="暫停或繼續公轉">
+        <span id="orbit-btn-text">公轉</span>
+      </button>
+      <button id="btn-reset-view" class="wf-icon-btn" type="button" title="返回總覽視角">總覽</button>
+    </div>
+  </header>
+
+  <!-- Bottom-Left Hint -->
+  <footer class="hud-bottom-left">
+    <div class="wf-panel hint-bar" id="hint-bar">
+      <span>拖曳旋轉星系 · 點擊星球展開 3D 節點</span>
+      <span class="hint-sep">◆</span>
+      <span>點擊資源或掉落物直接進入互動關聯星雲</span>
+      <span class="hint-sep">◆</span>
+      <span id="data-version-badge" class="sync-badge">純 ID 圖譜就緒</span>
+    </div>
+  </footer>
+
+  <!-- Unified Right Slide-Out Inspector Drawer -->
+  <aside id="inspector-panel" class="inspector-panel" aria-label="物件詳情與關聯面板" aria-hidden="true">
+    <div class="inspector-header">
+      <div class="inspector-heading">
+        <div class="inspector-emblem" id="inspector-emblem"></div>
+        <div style="min-width: 0;">
+          <div class="inspector-kicker" id="inspector-kicker">ENTITY</div>
+          <h2 class="inspector-title" id="inspector-title">載入中...</h2>
+        </div>
+      </div>
+      <button id="btn-close-inspector" class="close-btn" type="button" aria-label="關閉面板">✕</button>
+    </div>
+
+    <div class="inspector-body" id="inspector-body"></div>
+
+    <div class="inspector-footer" id="inspector-footer"></div>
+  </aside>
+
+  <!-- Catalog Browse Drawer (Warframes / Weapons / Relics) -->
+  <div id="catalog-backdrop" class="catalog-backdrop" aria-hidden="true">
+    <div class="catalog-drawer" role="dialog" aria-modal="true" aria-labelledby="catalog-title">
+      <div class="catalog-header">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div>
+            <div class="brand-kicker" id="catalog-kicker">CODEX ARCHIVE</div>
+            <h2 id="catalog-title" class="modal-title">圖鑑檢索</h2>
+          </div>
+          <span class="count-pill" id="catalog-count">0</span>
+        </div>
+        <button id="btn-close-catalog" class="close-btn" type="button" aria-label="關閉圖鑑">✕</button>
+      </div>
+
+      <div class="catalog-filters-bar">
+        <input id="catalog-search-input" class="wf-input catalog-search" type="text" placeholder="輸入中英文關鍵字篩選..." autocomplete="off" />
+        <div id="catalog-primary-filters" class="filter-tabs"></div>
+        <div id="catalog-secondary-filters" class="filter-tabs hidden"></div>
+      </div>
+
+      <div id="catalog-grid" class="catalog-grid"></div>
+    </div>
+  </div>
+
+  <!-- Add Custom Node / Farming Pin Modal -->
+  <div id="add-modal-backdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="wf-modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+      <div class="modal-header">
+        <div>
+          <div class="brand-kicker">TENNO CUSTOM BEACON</div>
+          <h2 id="add-modal-title" class="modal-title">新增星區農點標記</h2>
+        </div>
+        <button id="btn-close-modal" class="close-btn" type="button" aria-label="關閉視窗">✕</button>
+      </div>
+
+      <form id="add-node-form" class="modal-form" novalidate>
+        <div class="form-group">
+          <label for="input-planet" class="form-label">目標星域</label>
+          <select id="input-planet" name="planetId" class="wf-select" required></select>
+        </div>
+
+        <div class="form-group">
+          <label for="input-title" class="form-label">標記名稱</label>
+          <input id="input-title" name="title" type="text" class="wf-input" placeholder="例如：氬結晶速刷、核桃點" maxlength="32" required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="input-mission-type" class="form-label">任務類型</label>
+            <select id="input-mission-type" name="missionTypeId" class="wf-select">
+              <option value="MT_SURVIVAL">生存</option>
+              <option value="MT_DEFENSE">防禦</option>
+              <option value="MT_CAPTURE">捕獲</option>
+              <option value="MT_EXTERMINATION">殲滅</option>
+              <option value="MT_ARTIFACT">中斷</option>
+              <option value="MT_INTEL">間諜</option>
+              <option value="MT_ASSASSINATION">暗殺</option>
+              <option value="MT_LANDSCAPE">開放世界</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="input-level" class="form-label">等級範圍</label>
+            <input id="input-level" name="level" type="text" class="wf-input" value="30-40" maxlength="10" />
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-cancel-add" class="wf-btn btn-ghost" type="button">取消</button>
+          <button id="btn-submit-add" class="wf-btn btn-gold" type="submit">部署 3D 標記</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="wf-toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

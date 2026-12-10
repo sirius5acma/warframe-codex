@@ -1,0 +1,246 @@
+{
+  "_comment": "星圖 3D 軌道、外觀與星域接合點設定：一律使用官方 systemName 語系鍵與 planetId 對應，不含任何中文硬編碼。",
+  "systemKeyToPlanetId": {
+    "/Lotus/Language/Locations/Mercury": "mercury",
+    "/Lotus/Language/Locations/Venus": "venus",
+    "/Lotus/Language/Locations/Earth": "earth",
+    "/Lotus/Language/Locations/Mars": "mars",
+    "/Lotus/Language/Locations/Phobos": "phobos",
+    "/Lotus/Language/InfestedMicroplanet/SolarMapDeimosName": "deimos",
+    "/Lotus/Language/Locations/Ceres": "ceres",
+    "/Lotus/Language/Locations/Jupiter": "jupiter",
+    "/Lotus/Language/Locations/Europa": "europa",
+    "/Lotus/Language/Locations/Saturn": "saturn",
+    "/Lotus/Language/Locations/Uranus": "uranus",
+    "/Lotus/Language/Locations/Neptune": "neptune",
+    "/Lotus/Language/Locations/Pluto": "pluto",
+    "/Lotus/Language/Locations/Sedna": "sedna",
+    "/Lotus/Language/Locations/Eris": "eris",
+    "/Lotus/Language/Locations/Void": "void",
+    "/Lotus/Language/Locations/Moon": "lua",
+    "/Lotus/Language/Locations/Fortress": "kuva_fortress",
+    "/Lotus/Language/Zariman/ZarimanRegionName": "zariman",
+    "/Lotus/Language/Locations/Duviri": "duviri",
+    "/Lotus/Language/1999/1999MapName": "hollvania",
+    "/Lotus/Language/TauPrequel/TauPrequelFinal/TauRegion": "dark_refractory",
+    "/Lotus/Language/Locations/Earth_SPACE": "earth_proxima",
+    "/Lotus/Language/Locations/Venus_SPACE": "venus_proxima",
+    "/Lotus/Language/Locations/Saturn_SPACE": "saturn_proxima",
+    "/Lotus/Language/Locations/Neptune_SPACE": "neptune_proxima",
+    "/Lotus/Language/Locations/Pluto_SPACE": "pluto_proxima",
+    "/Lotus/Language/Locations/DeepSpace_SPACE": "veil_proxima",
+    "/Lotus/Language/Locations/Uranus_SPACE": "uranus_proxima"
+  },
+  "planets": {
+    "mercury": {
+      "order": 3, "layer": "origin", "factionId": "FC_GRINEER",
+      "orbitRadius": 8.6, "orbitAngle": 4.5, "orbitSpeed": 0.024, "orbitTiltX": 0.12, "orbitTiltZ": -0.08,
+      "size": 1.08, "style": "mercury", "color": "#b89476", "accent": "#e8c97d"
+    },
+    "venus": {
+      "order": 2, "layer": "origin", "factionId": "FC_CORPUS",
+      "orbitRadius": 11.4, "orbitAngle": 2.05, "orbitSpeed": 0.018, "orbitTiltX": -0.09, "orbitTiltZ": 0.06,
+      "size": 1.38, "style": "venus", "color": "#7ec4e8", "accent": "#9ee8ff"
+    },
+    "earth": {
+      "order": 1, "layer": "origin", "factionId": "FC_GRINEER",
+      "orbitRadius": 14.5, "orbitAngle": 0.35, "orbitSpeed": 0.015, "orbitTiltX": 0.06, "orbitTiltZ": 0.04,
+      "size": 1.52, "style": "earth", "color": "#4f8fd6", "accent": "#6ee7f9"
+    },
+    "lua": {
+      "order": 17, "layer": "origin", "factionId": "FC_OROKIN", "bodyType": "satellite", "parentId": "earth",
+      "orbitRadius": 3.35, "orbitAngle": 1.6, "orbitSpeed": 0.055, "orbitTiltX": 0.28, "orbitTiltZ": -0.18,
+      "size": 0.78, "style": "lua", "color": "#d9c698", "accent": "#f0d79e"
+    },
+    "mars": {
+      "order": 4, "layer": "origin", "factionId": "FC_GRINEER",
+      "orbitRadius": 18.0, "orbitAngle": 5.55, "orbitSpeed": 0.013, "orbitTiltX": -0.07, "orbitTiltZ": -0.05,
+      "size": 1.32, "style": "mars", "color": "#c96b47", "accent": "#e8a27d"
+    },
+    "phobos": {
+      "order": 5, "layer": "origin", "factionId": "FC_CORPUS",
+      "orbitRadius": 21.0, "orbitAngle": 4.95, "orbitSpeed": 0.012, "orbitTiltX": 0.14, "orbitTiltZ": 0.09,
+      "size": 0.96, "style": "asteroid", "color": "#7289a8", "accent": "#50b8e7"
+    },
+    "deimos": {
+      "order": 6, "layer": "origin", "factionId": "FC_INFESTATION",
+      "orbitRadius": 21.5, "orbitAngle": 0.95, "orbitSpeed": 0.0115, "orbitTiltX": -0.16, "orbitTiltZ": 0.11,
+      "size": 1.18, "style": "deimos", "color": "#9c4c38", "accent": "#88c957"
+    },
+    "ceres": {
+      "order": 7, "layer": "origin", "factionId": "FC_GRINEER",
+      "orbitRadius": 23.6, "orbitAngle": 2.85, "orbitSpeed": 0.011, "orbitTiltX": 0.1, "orbitTiltZ": -0.1,
+      "size": 1.16, "style": "ceres", "color": "#6e5c52", "accent": "#d96248"
+    },
+    "jupiter": {
+      "order": 8, "layer": "origin", "factionId": "FC_CORPUS",
+      "orbitRadius": 27.4, "orbitAngle": 3.65, "orbitSpeed": 0.0095, "orbitTiltX": -0.06, "orbitTiltZ": 0.05,
+      "size": 1.92, "style": "jupiter", "color": "#c99768", "accent": "#e8c97d"
+    },
+    "europa": {
+      "order": 9, "layer": "origin", "factionId": "FC_CORPUS", "bodyType": "satellite", "parentId": "jupiter",
+      "orbitRadius": 3.85, "orbitAngle": 3.8, "orbitSpeed": 0.048, "orbitTiltX": -0.24, "orbitTiltZ": 0.22,
+      "size": 0.72, "style": "europa", "color": "#a3cde6", "accent": "#6ee7f9"
+    },
+    "void": {
+      "order": 16, "layer": "origin", "factionId": "FC_OROKIN",
+      "orbitRadius": 29.8, "orbitAngle": 0.12, "orbitSpeed": 0.0085, "orbitTiltX": 0.21, "orbitTiltZ": 0.14,
+      "size": 1.48, "style": "void", "color": "#f0d79e", "accent": "#ffffff"
+    },
+    "saturn": {
+      "order": 10, "layer": "origin", "factionId": "FC_GRINEER", "hasSaturnRing": true,
+      "orbitRadius": 32.5, "orbitAngle": 1.55, "orbitSpeed": 0.0082, "orbitTiltX": 0.09, "orbitTiltZ": -0.06,
+      "size": 1.78, "style": "saturn", "color": "#d9be8b", "accent": "#f0d79e"
+    },
+    "kuva_fortress": {
+      "order": 18, "layer": "origin", "factionId": "FC_GRINEER",
+      "orbitRadius": 35.2, "orbitAngle": 4.02, "orbitSpeed": 0.0105, "orbitTiltX": -0.22, "orbitTiltZ": -0.15,
+      "size": 1.38, "style": "kuva", "color": "#8f2929", "accent": "#e05a47"
+    },
+    "uranus": {
+      "order": 11, "layer": "origin", "factionId": "FC_GRINEER", "hasVerticalRing": true,
+      "orbitRadius": 37.0, "orbitAngle": 5.95, "orbitSpeed": 0.0072, "orbitTiltX": -0.11, "orbitTiltZ": 0.08,
+      "size": 1.5, "style": "uranus", "color": "#4ea9b8", "accent": "#6ee7f9"
+    },
+    "zariman": {
+      "order": 19, "layer": "origin", "factionId": "FC_ZARIMAN",
+      "orbitRadius": 39.2, "orbitAngle": 0.72, "orbitSpeed": 0.0068, "orbitTiltX": 0.25, "orbitTiltZ": -0.12,
+      "size": 1.44, "style": "zariman", "color": "#7ab3c9", "accent": "#8fd8f5"
+    },
+    "neptune": {
+      "order": 12, "layer": "origin", "factionId": "FC_CORPUS",
+      "orbitRadius": 41.2, "orbitAngle": 2.42, "orbitSpeed": 0.0064, "orbitTiltX": 0.08, "orbitTiltZ": 0.07,
+      "size": 1.48, "style": "neptune", "color": "#3466c2", "accent": "#50b8e7"
+    },
+    "pluto": {
+      "order": 13, "layer": "origin", "factionId": "FC_CORPUS",
+      "orbitRadius": 45.2, "orbitAngle": 4.35, "orbitSpeed": 0.0056, "orbitTiltX": -0.14, "orbitTiltZ": -0.09,
+      "size": 1.24, "style": "pluto", "color": "#677494", "accent": "#8fd8f5"
+    },
+    "eris": {
+      "order": 15, "layer": "origin", "factionId": "FC_INFESTATION",
+      "orbitRadius": 48.6, "orbitAngle": 5.25, "orbitSpeed": 0.005, "orbitTiltX": 0.17, "orbitTiltZ": -0.12,
+      "size": 1.26, "style": "eris", "color": "#6b4f7a", "accent": "#88c957"
+    },
+    "sedna": {
+      "order": 14, "layer": "origin", "factionId": "FC_GRINEER",
+      "orbitRadius": 49.0, "orbitAngle": 3.18, "orbitSpeed": 0.0048, "orbitTiltX": -0.13, "orbitTiltZ": 0.11,
+      "size": 1.32, "style": "sedna", "color": "#a84742", "accent": "#d96248"
+    },
+    "duviri": {
+      "order": 20, "layer": "origin", "factionId": "FC_OROKIN",
+      "orbitRadius": 53.0, "orbitAngle": 0.48, "orbitSpeed": 0.0042, "orbitTiltX": -0.24, "orbitTiltZ": 0.16,
+      "size": 1.34, "style": "void", "color": "#d6c8e8", "accent": "#e9d5ff"
+    },
+    "hollvania": {
+      "order": 21, "layer": "origin", "factionId": "FC_SCALDRA",
+      "orbitRadius": 54.5, "orbitAngle": 2.15, "orbitSpeed": 0.004, "orbitTiltX": 0.2, "orbitTiltZ": -0.15,
+      "size": 1.36, "style": "ceres", "color": "#5f8c7a", "accent": "#4ade80"
+    },
+    "dark_refractory": {
+      "order": 22, "layer": "origin", "factionId": "FC_MITW", "bodyType": "satellite", "parentId": "deimos",
+      "orbitRadius": 3.4, "orbitAngle": 2.4, "orbitSpeed": 0.052, "orbitTiltX": 0.25, "orbitTiltZ": -0.2,
+      "size": 0.72, "style": "deimos", "color": "#5b3b6e", "accent": "#c084fc"
+    },
+    "earth_proxima": {
+      "order": 101, "layer": "proxima", "factionId": "FC_GRINEER",
+      "orbitRadius": 14.0, "orbitAngle": 0.5, "orbitSpeed": 0.015, "orbitTiltX": 0.08, "orbitTiltZ": 0.04,
+      "size": 1.5, "style": "earth", "color": "#4f8fd6", "accent": "#6ee7f9"
+    },
+    "venus_proxima": {
+      "order": 102, "layer": "proxima", "factionId": "FC_CORPUS",
+      "orbitRadius": 20.5, "orbitAngle": 1.8, "orbitSpeed": 0.012, "orbitTiltX": -0.09, "orbitTiltZ": 0.06,
+      "size": 1.42, "style": "venus", "color": "#7ec4e8", "accent": "#9ee8ff"
+    },
+    "saturn_proxima": {
+      "order": 103, "layer": "proxima", "factionId": "FC_GRINEER", "hasSaturnRing": true,
+      "orbitRadius": 27.5, "orbitAngle": 3.0, "orbitSpeed": 0.0095, "orbitTiltX": 0.1, "orbitTiltZ": -0.07,
+      "size": 1.72, "style": "saturn", "color": "#d9be8b", "accent": "#f0d79e"
+    },
+    "neptune_proxima": {
+      "order": 104, "layer": "proxima", "factionId": "FC_CORPUS",
+      "orbitRadius": 34.5, "orbitAngle": 4.2, "orbitSpeed": 0.0078, "orbitTiltX": -0.1, "orbitTiltZ": 0.09,
+      "size": 1.48, "style": "neptune", "color": "#3466c2", "accent": "#50b8e7"
+    },
+    "pluto_proxima": {
+      "order": 105, "layer": "proxima", "factionId": "FC_CORPUS",
+      "orbitRadius": 41.0, "orbitAngle": 5.3, "orbitSpeed": 0.0064, "orbitTiltX": 0.12, "orbitTiltZ": -0.08,
+      "size": 1.32, "style": "pluto", "color": "#677494", "accent": "#8fd8f5"
+    },
+    "veil_proxima": {
+      "order": 106, "layer": "proxima", "factionId": "FC_SENTIENT",
+      "orbitRadius": 47.5, "orbitAngle": 0.9, "orbitSpeed": 0.0052, "orbitTiltX": -0.18, "orbitTiltZ": 0.14,
+      "size": 1.56, "style": "kuva", "color": "#7c2d4a", "accent": "#f43f5e"
+    },
+    "uranus_proxima": {
+      "order": 107, "layer": "proxima", "factionId": "FC_GRINEER", "hasVerticalRing": true,
+      "orbitRadius": 31.0, "orbitAngle": 2.4, "orbitSpeed": 0.0086, "orbitTiltX": 0.14, "orbitTiltZ": -0.11,
+      "size": 1.4, "style": "uranus", "color": "#4ea9b8", "accent": "#6ee7f9"
+    }
+  },
+  "junctionLinks": [
+    ["earth", "venus"],
+    ["venus", "mercury"],
+    ["earth", "mars"],
+    ["earth", "lua"],
+    ["mars", "phobos"],
+    ["mars", "deimos"],
+    ["mars", "ceres"],
+    ["deimos", "dark_refractory"],
+    ["phobos", "void"],
+    ["ceres", "jupiter"],
+    ["jupiter", "europa"],
+    ["europa", "void"],
+    ["jupiter", "saturn"],
+    ["saturn", "uranus"],
+    ["uranus", "neptune"],
+    ["neptune", "void"],
+    ["neptune", "pluto"],
+    ["pluto", "eris"],
+    ["pluto", "sedna"],
+    ["sedna", "void"],
+    ["sedna", "kuva_fortress"],
+    ["void", "zariman"],
+    ["void", "duviri"],
+    ["deimos", "hollvania"],
+    ["earth_proxima", "venus_proxima"],
+    ["venus_proxima", "saturn_proxima"],
+    ["saturn_proxima", "neptune_proxima"],
+    ["neptune_proxima", "pluto_proxima"],
+    ["pluto_proxima", "veil_proxima"],
+    ["saturn_proxima", "uranus_proxima"]
+  ],
+  "supplementalPlanetResources": {
+    "earth_proxima": [
+      "/Lotus/Types/Items/RailjackMiscItems/TitaniumRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/CarbidesRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/CubicDiodesRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/AsteriteRailjackItem"
+    ],
+    "venus_proxima": [
+      "/Lotus/Types/Items/RailjackMiscItems/TitaniumRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/CubicDiodesRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/AsteriteRailjackItem"
+    ],
+    "saturn_proxima": [
+      "/Lotus/Types/Items/RailjackMiscItems/TitaniumRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/CarbidesRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/AsteriteRailjackItem"
+    ],
+    "neptune_proxima": [
+      "/Lotus/Types/Items/RailjackMiscItems/TitaniumRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/CubicDiodesRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/AsteriteRailjackItem"
+    ],
+    "pluto_proxima": [
+      "/Lotus/Types/Items/RailjackMiscItems/TitaniumRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/CubicDiodesRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/AsteriteRailjackItem"
+    ],
+    "veil_proxima": [
+      "/Lotus/Types/Items/RailjackMiscItems/TitaniumRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/CarbidesRailjackItem",
+      "/Lotus/Types/Items/RailjackMiscItems/AsteriteRailjackItem"
+    ]
+  }
+}

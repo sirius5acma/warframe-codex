@@ -1,0 +1,10 @@
+{
+  "name": "warframe-codex",
+  "version": "1.0.0",
+  "description": "Warframe 互動式始源星系 3D 星圖與純 ID 物件關聯圖譜",
+  "type": "module",
+  "scripts": {
+    "build:data": "node scripts/build-data.js",
+    "build:data:force": "node scripts/build-data.js --force"
+  }
+}

@@ -1,0 +1,620 @@
+import { dataStore, ENTITY_TYPE_LABELS, EDGE_REL_LABELS } from '../core/data-store.js';
+import { FACTION_COLORS, getFactionSvgMarkup, getMissionIconSvg } from './icons.js';
+
+const REFINEMENT_TABS = [
+  { id: 'intact', label: '完整' },
+  { id: 'exceptional', label: '優良' },
+  { id: 'flawless', label: '無瑕' },
+  { id: 'radiant', label: '光輝' },
+];
+
+export class InspectorView {
+  constructor({
+    onNavigateEntity,
+    onFlyToPlanet,
+    onFlyToNode,
+    onToggleNodeCleared,
+    onDeleteCustomNode,
+    onOpenAddNodeModal,
+    onClose,
+  }) {
+    this.panelEl = document.getElementById('inspector-panel');
+    this.emblemEl = document.getElementById('inspector-emblem');
+    this.kickerEl = document.getElementById('inspector-kicker');
+    this.titleEl = document.getElementById('inspector-title');
+    this.bodyEl = document.getElementById('inspector-body');
+    this.footerEl = document.getElementById('inspector-footer');
+    this.topRightEl = document.getElementById('hud-top-right');
+
+    this.onNavigateEntity = onNavigateEntity;
+    this.onFlyToPlanet = onFlyToPlanet;
+    this.onFlyToNode = onFlyToNode;
+    this.onToggleNodeCleared = onToggleNodeCleared;
+    this.onDeleteCustomNode = onDeleteCustomNode;
+    this.onOpenAddNodeModal = onOpenAddNodeModal;
+    this.onClose = onClose;
+
+    this.currentEntityKey = null;
+    this.planetNodeFilter = 'all';
+    this.planetNodeSearch = '';
+    this.activeNodeId = null;
+
+    document.getElementById('btn-close-inspector').addEventListener('click', () => {
+      this.close();
+      this.onClose?.();
+    });
+  }
+
+  open() {
+    this.panelEl.classList.add('open');
+    this.panelEl.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('inspector-open');
+  }
+
+  close() {
+    this.panelEl.classList.remove('open');
+    this.panelEl.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('inspector-open');
+    this.currentEntityKey = null;
+  }
+
+  isOpen() {
+    return this.panelEl.classList.contains('open');
+  }
+
+  formatLevels(levels) {
+    const arr = dataStore.userState.steelPath ? levels?.steelPath : levels?.normal;
+    if (!arr || (arr[0] === 0 && arr[1] === 0)) return '中繼／聚落';
+    return arr[0] === arr[1] ? `Lv. ${arr[0]}` : `Lv. ${arr[0]}–${arr[1]}`;
+  }
+
+  async showEntity(entityKey, { activeNodeId = null } = {}) {
+    this.currentEntityKey = entityKey;
+    if (activeNodeId) this.activeNodeId = activeNodeId;
+
+    const record = await dataStore.getDetailedRecord(entityKey);
+    if (!record || !record.entity) return;
+
+    const { entity, detail } = record;
+    this.open();
+    this.bodyEl.scrollTop = 0;
+
+    switch (entity.type) {
+      case 'planet':
+        this.renderPlanet(entity, detail);
+        break;
+      case 'node':
+        this.renderNode(entity, detail);
+        break;
+      case 'warframe':
+        this.renderWarframe(entity, detail);
+        break;
+      case 'weapon':
+        this.renderWeapon(entity, detail);
+        break;
+      case 'relic':
+        this.renderRelic(entity, detail);
+        break;
+      case 'item':
+        this.renderItem(entity, detail);
+        break;
+      default:
+        this.renderGeneric(entity);
+    }
+  }
+
+  _makeChip(targetEntityKey, extraText = '') {
+    const target = dataStore.getEntity(targetEntityKey);
+    if (!target) return null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `entity-chip chip-${target.type}`;
+    btn.innerHTML = `<span>${target.nameTc}</span>${extraText ? `<span class="chip-meta">${extraText}</span>` : ''}`;
+    btn.addEventListener('click', () => this.onNavigateEntity?.(target.id));
+    return btn;
+  }
+
+  _renderGroupedNeighbors(entityKey, excludeRels = []) {
+    const neighbors = dataStore.getNeighbors(entityKey).filter((e) => !excludeRels.includes(e.rel));
+    if (neighbors.length === 0) return null;
+
+    const byRel = new Map();
+    for (const edge of neighbors) {
+      if (!byRel.has(edge.rel)) byRel.set(edge.rel, []);
+      byRel.get(edge.rel).push(edge);
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const [rel, list] of byRel.entries()) {
+      const sec = document.createElement('section');
+      sec.className = 'section-block';
+      const label = EDGE_REL_LABELS[rel] || rel;
+      sec.innerHTML = `<div class="section-label"><span>${label}</span><span class="count-pill">${list.length}</span></div>`;
+
+      const chipWrap = document.createElement('div');
+      chipWrap.className = 'chip-list';
+      list.slice(0, 36).forEach((edge) => {
+        const metaStr = edge.meta?.count
+          ? `×${edge.meta.count}`
+          : edge.meta?.chance
+          ? `${edge.meta.chance}%${edge.meta.rot ? ` (${edge.meta.rot})` : ''}`
+          : '';
+        const chip = this._makeChip(edge.target, metaStr);
+        if (chip) chipWrap.appendChild(chip);
+      });
+      if (list.length > 36) {
+        const more = document.createElement('span');
+        more.style.cssText = 'font-size:11px;color:var(--text-muted);padding:4px 6px;';
+        more.textContent = `+ 其餘 ${list.length - 36} 項...`;
+        chipWrap.appendChild(more);
+      }
+      sec.appendChild(chipWrap);
+      frag.appendChild(sec);
+    }
+    return frag;
+  }
+
+  // =========================================================================
+  // 1. Planet Inspector (3D Star Chart Mode & Graph Mode)
+  // =========================================================================
+  renderPlanet(entity, planet) {
+    if (!planet) return;
+    this.emblemEl.innerHTML = getFactionSvgMarkup(planet.factionId, 22);
+    this.emblemEl.style.color = FACTION_COLORS[planet.factionId] || '#f2da9f';
+    this.kickerEl.textContent = `${planet.nameEn} // ${planet.factionTc}${dataStore.userState.steelPath ? ' // 鋼韌之道' : ''}`;
+    this.titleEl.textContent = planet.nameTc;
+
+    const nodes = dataStore.getPlanetNodes(planet.id);
+    const clearedCount = nodes.filter((n) => dataStore.userState.clearedNodes[n.id]).length;
+    const lvlRange = dataStore.userState.steelPath
+      ? [planet.levelRange[0] + 100, planet.levelRange[1] + 100]
+      : planet.levelRange;
+
+    this.bodyEl.innerHTML = `
+      <div class="telemetry-strip">
+        <div class="tele-cell"><span class="tele-label">建議等級</span><span class="tele-value">Lv. ${lvlRange[0]}–${lvlRange[1]}</span></div>
+        <div class="tele-cell"><span class="tele-label">主導派系</span><span class="tele-value">${planet.factionTc}</span></div>
+        <div class="tele-cell"><span class="tele-label">節點進度</span><span class="tele-value">${clearedCount} / ${nodes.length}</span></div>
+      </div>
+    `;
+
+    // Resources (clickable -> opens Link Graph for that Resource!)
+    const resSec = document.createElement('section');
+    resSec.className = 'section-block';
+    resSec.innerHTML = `<div class="section-label"><span>星域特產資源（點擊展開關聯裝備）</span><span class="count-pill">${planet.resourceIds.length}</span></div>`;
+    const resWrap = document.createElement('div');
+    resWrap.className = 'chip-list';
+    if (planet.resourceIds.length > 0) {
+      planet.resourceIds.forEach((uid) => {
+        const chip = this._makeChip(`item:${uid}`);
+        if (chip) resWrap.appendChild(chip);
+      });
+    } else {
+      resWrap.innerHTML = `<span style="font-size:11.5px;color:var(--text-muted);">此星域無常規地表資源</span>`;
+    }
+    resSec.appendChild(resWrap);
+    this.bodyEl.appendChild(resSec);
+
+    // Mission Nodes section with search + category filter tabs
+    const nodesSec = document.createElement('section');
+    nodesSec.className = 'section-block';
+    nodesSec.innerHTML = `
+      <div class="section-label"><span>星區任務節點</span><span class="count-pill" id="ins-node-count">${nodes.length}</span></div>
+      <input id="ins-node-search" class="wf-input" type="text" placeholder="篩選此星域節點或任務類型..." value="${this.planetNodeSearch}" autocomplete="off" />
+      <div class="filter-tabs" id="ins-node-filters">
+        <button type="button" class="filter-tab ${this.planetNodeFilter === 'all' ? 'active' : ''}" data-filter="all">全部</button>
+        <button type="button" class="filter-tab ${this.planetNodeFilter === 'endless' ? 'active' : ''}" data-filter="endless">無盡</button>
+        <button type="button" class="filter-tab ${this.planetNodeFilter === 'boss' ? 'active' : ''}" data-filter="boss">暗殺</button>
+        <button type="button" class="filter-tab ${this.planetNodeFilter === 'openworld' ? 'active' : ''}" data-filter="openworld">開放/聚落</button>
+        <button type="button" class="filter-tab ${this.planetNodeFilter === 'junction' ? 'active' : ''}" data-filter="junction">接合點</button>
+      </div>
+      <div class="mission-nodes-list" id="ins-nodes-list"></div>
+    `;
+    this.bodyEl.appendChild(nodesSec);
+
+    const renderFilteredNodes = () => {
+      const listEl = document.getElementById('ins-nodes-list');
+      const countEl = document.getElementById('ins-node-count');
+      if (!listEl) return;
+
+      const q = this.planetNodeSearch.trim().toLowerCase();
+      const filtered = nodes.filter((n) => {
+        if (this.planetNodeFilter !== 'all') {
+          if (this.planetNodeFilter === 'openworld') {
+            if (n.category !== 'openworld' && n.category !== 'hub') return false;
+          } else if (n.category !== this.planetNodeFilter) {
+            return false;
+          }
+        }
+        if (q) {
+          const hay = `${n.nameTc} ${n.nameEn} ${n.missionTypeTc} ${n.factionTc}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (countEl) countEl.textContent = String(filtered.length);
+      listEl.innerHTML = '';
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:10px;text-align:center;">無符合條件的任務節點</div>`;
+        return;
+      }
+
+      filtered.forEach((node) => {
+        const isCleared = Boolean(dataStore.userState.clearedNodes[node.id]);
+        const row = document.createElement('div');
+        row.className = `mission-node-row cat-${node.category}${isCleared ? ' cleared' : ''}${this.activeNodeId === node.id ? ' active-node' : ''}`;
+        row.innerHTML = `
+          <button type="button" class="node-check-btn" title="切換通關狀態">${isCleared ? '✓' : ''}</button>
+          <span style="color:var(--wf-cyan);display:flex;flex-shrink:0;">${getMissionIconSvg(node.category)}</span>
+          <div class="node-info">
+            <div class="node-name">${node.nameTc}</div>
+            <div class="node-sub">
+              <span>${node.missionTypeTc}</span>
+              <span>·</span>
+              <span>${node.factionTc}</span>
+            </div>
+          </div>
+          <span class="node-level">${this.formatLevels(node.levels)}</span>
+          ${node.drops ? `<button type="button" class="node-graph-btn" title="檢視掉落與關聯星雲">掉落</button>` : ''}
+          ${node.isCustom ? `<button type="button" class="node-graph-btn btn-del-custom" style="border-color:#e05a47;color:#fca5a5;">✕</button>` : ''}
+        `;
+
+        row.querySelector('.node-check-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.onToggleNodeCleared?.(planet.id, node.id);
+        });
+
+        const dropBtn = row.querySelector('.node-graph-btn:not(.btn-del-custom)');
+        if (dropBtn) {
+          dropBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.onNavigateEntity?.(`node:${node.id}`);
+          });
+        }
+
+        const delBtn = row.querySelector('.btn-del-custom');
+        if (delBtn) {
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.onDeleteCustomNode?.(planet.id, node.id);
+          });
+        }
+
+        row.addEventListener('click', () => {
+          this.activeNodeId = node.id;
+          this.onFlyToNode?.(node.id);
+          renderFilteredNodes();
+        });
+
+        listEl.appendChild(row);
+      });
+    };
+
+    nodesSec.querySelector('#ins-node-search').addEventListener('input', (e) => {
+      this.planetNodeSearch = e.target.value;
+      renderFilteredNodes();
+    });
+    nodesSec.querySelectorAll('#ins-node-filters .filter-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.planetNodeFilter = btn.dataset.filter;
+        nodesSec.querySelectorAll('#ins-node-filters .filter-tab').forEach((b) => b.classList.toggle('active', b === btn));
+        renderFilteredNodes();
+      });
+    });
+    renderFilteredNodes();
+
+    // Junction links
+    const junctionNeighbors = dataStore.getNeighbors(`planet:${planet.id}`).filter((e) => e.rel === 'JUNCTION_TO');
+    if (junctionNeighbors.length > 0) {
+      const jSec = document.createElement('section');
+      jSec.className = 'section-block';
+      jSec.innerHTML = `<div class="section-label"><span>相鄰接合點航線</span><span class="count-pill">${junctionNeighbors.length}</span></div>`;
+      const jWrap = document.createElement('div');
+      jWrap.className = 'chip-list';
+      junctionNeighbors.forEach((edge) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'entity-chip chip-planet';
+        btn.innerHTML = `<span>${edge.entity.nameTc}</span><span class="chip-meta">→</span>`;
+        btn.addEventListener('click', () => this.onFlyToPlanet?.(edge.entity.rawId));
+        jWrap.appendChild(btn);
+      });
+      jSec.appendChild(jWrap);
+      this.bodyEl.appendChild(jSec);
+    }
+
+    this.footerEl.innerHTML = `
+      <button type="button" class="wf-btn btn-ghost" id="btn-ins-open-graph">在關聯星雲開啟</button>
+      <button type="button" class="wf-btn btn-gold" id="btn-ins-add-node">＋ 新增農點標記</button>
+    `;
+    this.footerEl.querySelector('#btn-ins-open-graph').addEventListener('click', () => {
+      this.onNavigateEntity?.(`planet:${planet.id}`);
+    });
+    this.footerEl.querySelector('#btn-ins-add-node').addEventListener('click', () => {
+      this.onOpenAddNodeModal?.(planet.id);
+    });
+  }
+
+  // =========================================================================
+  // 2. Mission Node Inspector (with full A/B/C drop tables!)
+  // =========================================================================
+  renderNode(entity, node) {
+    if (!node) return;
+    const planet = dataStore.getPlanet(node.planetId);
+    this.emblemEl.innerHTML = getMissionIconSvg(node.category);
+    this.emblemEl.style.color = '#f472b6';
+    this.kickerEl.textContent = `MISSION NODE // ${planet?.nameTc || node.planetId}`;
+    this.titleEl.textContent = node.nameTc;
+
+    this.bodyEl.innerHTML = `
+      <div class="telemetry-strip">
+        <div class="tele-cell"><span class="tele-label">任務類型</span><span class="tele-value">${node.missionTypeTc}</span></div>
+        <div class="tele-cell"><span class="tele-label">敵方派系</span><span class="tele-value">${node.factionTc}</span></div>
+        <div class="tele-cell"><span class="tele-label">敵人等級</span><span class="tele-value">${this.formatLevels(node.levels)}</span></div>
+      </div>
+    `;
+
+    // Planet back-link
+    if (planet) {
+      const pSec = document.createElement('section');
+      pSec.className = 'section-block';
+      pSec.innerHTML = `<div class="section-label"><span>所屬星域</span></div>`;
+      const wrap = document.createElement('div');
+      wrap.className = 'chip-list';
+      const chip = this._makeChip(`planet:${planet.id}`);
+      if (chip) wrap.appendChild(chip);
+      pSec.appendChild(wrap);
+      this.bodyEl.appendChild(pSec);
+    }
+
+    // Real Drop Tables
+    if (node.drops) {
+      const renderDropList = (title, items) => {
+        const sec = document.createElement('section');
+        sec.className = 'section-block';
+        sec.innerHTML = `<div class="section-label"><span>${title}</span><span class="count-pill">${items.length}</span></div>`;
+        items.forEach((d) => {
+          const targetKey = d.targetType === 'relic' ? `relic:${d.targetId}` : `item:${d.targetId}`;
+          const row = document.createElement('div');
+          row.className = `drop-row${d.chance <= 5 ? ' rarity-rare' : d.chance <= 15 ? ' rarity-uncommon' : ' rarity-common'}`;
+          row.innerHTML = `
+            <span class="drop-row-name">${d.nameTc}</span>
+            <span class="drop-row-chance">${d.chance}%</span>
+          `;
+          row.addEventListener('click', () => {
+            if (dataStore.getEntity(targetKey)) this.onNavigateEntity?.(targetKey);
+          });
+          sec.appendChild(row);
+        });
+        this.bodyEl.appendChild(sec);
+      };
+
+      if (node.drops.rotations) {
+        for (const rot of ['A', 'B', 'C']) {
+          if (node.drops.rotations[rot]?.length) {
+            renderDropList(`輪次 ${rot} 獎勵池（點擊繼續追蹤）`, node.drops.rotations[rot]);
+          }
+        }
+      } else if (node.drops.items?.length) {
+        renderDropList('任務結算獎勵池（點擊繼續追蹤）', node.drops.items);
+      }
+    } else {
+      const empty = document.createElement('div');
+      empty.className = 'detail-desc';
+      empty.textContent = '此節點無常規輪次任務掉落表（可能為開放世界賞金、中繼站或接合點）。';
+      this.bodyEl.appendChild(empty);
+    }
+
+    this.footerEl.innerHTML = `
+      <button type="button" class="wf-btn btn-gold" id="btn-fly-node-3d" style="width:100%;">🌍 飛往 3D 星圖鎖定此節點</button>
+    `;
+    this.footerEl.querySelector('#btn-fly-node-3d').addEventListener('click', () => {
+      this.onFlyToNode?.(node.id, true);
+    });
+  }
+
+  // =========================================================================
+  // 3. Warframe Inspector
+  // =========================================================================
+  renderWarframe(entity, wf) {
+    if (!wf) return;
+    this.emblemEl.innerHTML = getFactionSvgMarkup('FC_TENNO', 22);
+    this.emblemEl.style.color = '#38bdf8';
+    this.kickerEl.textContent = `WARFRAME // ${wf.variantId === 'prime' ? 'PRIME' : 'STANDARD'} // MR ${wf.mr}`;
+    this.titleEl.textContent = wf.nameTc;
+
+    const imgUrl = wf.imageName ? `https://cdn.warframestat.us/img/${wf.imageName}` : '';
+    this.bodyEl.innerHTML = `
+      ${imgUrl ? `<img class="detail-hero-img" src="${imgUrl}" alt="${wf.nameEn}" onerror="this.style.display='none'" />` : ''}
+      <div class="detail-desc">${wf.descTc || '無描述資料。'}</div>
+      <div class="stats-mini-grid">
+        <div class="stat-tile"><div class="stat-tile-label">生命值</div><div class="stat-tile-val">${wf.stats.health}</div></div>
+        <div class="stat-tile"><div class="stat-tile-label">護盾</div><div class="stat-tile-val">${wf.stats.shield}</div></div>
+        <div class="stat-tile"><div class="stat-tile-label">護甲</div><div class="stat-tile-val">${wf.stats.armor}</div></div>
+        <div class="stat-tile"><div class="stat-tile-label">能量</div><div class="stat-tile-val">${wf.stats.power}</div></div>
+        <div class="stat-tile"><div class="stat-tile-label">衝刺</div><div class="stat-tile-val">${wf.stats.sprintSpeed}</div></div>
+      </div>
+    `;
+
+    // Linked Crafting Components (clickable -> jump to Component/Relic/Resource!)
+    const neighborsFrag = this._renderGroupedNeighbors(entity.id);
+    if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
+
+    // Passive & Abilities
+    const abSec = document.createElement('section');
+    abSec.className = 'section-block';
+    abSec.innerHTML = `<div class="section-label"><span>技能與被動能力</span><span class="count-pill">${wf.abilities.length}</span></div>`;
+    if (wf.passiveTc) {
+      abSec.innerHTML += `
+        <div class="ability-row">
+          <div><div class="ability-title">被動能力</div><div class="ability-desc">${wf.passiveTc}</div></div>
+        </div>
+      `;
+    }
+    wf.abilities.forEach((ab) => {
+      const icon = ab.imageName ? `<img class="ability-icon" src="https://cdn.warframestat.us/img/${ab.imageName}" onerror="this.style.display='none'" />` : '';
+      abSec.innerHTML += `
+        <div class="ability-row">
+          ${icon}
+          <div><div class="ability-title">${ab.nameTc}</div><div class="ability-desc">${ab.descTc}</div></div>
+        </div>
+      `;
+    });
+    this.bodyEl.appendChild(abSec);
+
+    this.footerEl.innerHTML = `
+      <span style="font-size:11px;color:var(--text-muted);">點擊上方部件／材料可一路追蹤掉落遺物與星域</span>
+    `;
+  }
+
+  // =========================================================================
+  // 4. Weapon Inspector
+  // =========================================================================
+  renderWeapon(entity, wpn) {
+    if (!wpn) return;
+    this.emblemEl.innerHTML = `<span style="font-size:16px;">⚔</span>`;
+    this.emblemEl.style.color = '#fbbf24';
+    this.kickerEl.textContent = `${wpn.categoryTc} // ${wpn.typeTc} // 專精 ${wpn.mr} 段`;
+    this.titleEl.textContent = wpn.nameTc;
+
+    const imgUrl = wpn.imageName ? `https://cdn.warframestat.us/img/${wpn.imageName}` : '';
+    this.bodyEl.innerHTML = `
+      ${imgUrl ? `<img class="detail-hero-img" src="${imgUrl}" alt="${wpn.nameEn}" onerror="this.style.display='none'" />` : ''}
+      <div class="detail-desc">${wpn.descTc || '無描述資料。'}</div>
+      <div class="stats-mini-grid">
+        <div class="stat-tile"><div class="stat-tile-label">暴擊機率</div><div class="stat-tile-val">${wpn.stats.critChance}%</div></div>
+        <div class="stat-tile"><div class="stat-tile-label">暴擊倍率</div><div class="stat-tile-val">${wpn.stats.critMultiplier}x</div></div>
+        <div class="stat-tile"><div class="stat-tile-label">觸發機率</div><div class="stat-tile-val">${wpn.stats.statusChance}%</div></div>
+        <div class="stat-tile"><div class="stat-tile-label">總傷害</div><div class="stat-tile-val">${wpn.stats.totalDamage}</div></div>
+      </div>
+    `;
+
+    const neighborsFrag = this._renderGroupedNeighbors(entity.id);
+    if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
+
+    this.footerEl.innerHTML = `
+      <span style="font-size:11px;color:var(--text-muted);">${wpn.nameEn} · 點擊部件即可追蹤遺物與星圖</span>
+    `;
+  }
+
+  // =========================================================================
+  // 5. Relic Inspector (4-tier refinement + mission drop nodes!)
+  // =========================================================================
+  renderRelic(entity, relic) {
+    if (!relic) return;
+    this.emblemEl.innerHTML = `<img src="./assets/images/relics/${relic.eraId}.png" alt="${relic.eraEn}" onerror="this.style.display='none'" />`;
+    this.kickerEl.textContent = `${relic.eraEn} RELIC // ${relic.statusTc}`;
+    this.titleEl.textContent = relic.nameTc;
+
+    let activeRefinement = 'intact';
+
+    this.bodyEl.innerHTML = `
+      <div class="telemetry-strip">
+        <div class="tele-cell"><span class="tele-label">紀元</span><span class="tele-value">${relic.eraTc}</span></div>
+        <div class="tele-cell"><span class="tele-label">狀態</span><span class="tele-value" style="color:${relic.statusId === 'active' ? '#10b981' : '#94a3b8'}">${relic.statusTc}</span></div>
+        <div class="tele-cell"><span class="tele-label">獎勵項目</span><span class="tele-value">${relic.rewards.length} 項</span></div>
+      </div>
+      <section class="section-block">
+        <div class="section-label"><span>精煉等級機率（點擊獎勵追蹤裝備）</span></div>
+        <div class="filter-tabs" id="ins-relic-refinements">
+          ${REFINEMENT_TABS.map(
+            (t) => `<button type="button" class="filter-tab ${t.id === 'intact' ? 'active' : ''}" data-ref="${t.id}">${t.label}</button>`
+          ).join('')}
+        </div>
+        <div id="ins-relic-rewards" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </section>
+    `;
+
+    const renderRewards = () => {
+      const container = this.bodyEl.querySelector('#ins-relic-rewards');
+      if (!container) return;
+      container.innerHTML = '';
+      relic.rewards.forEach((r) => {
+        const chance = r.chances?.[activeRefinement] ?? r.chances?.intact ?? 0;
+        const intactChance = r.chances?.intact ?? chance;
+        const rarityClass = intactChance <= 2.5 ? 'rarity-rare' : intactChance <= 12 ? 'rarity-uncommon' : 'rarity-common';
+        const row = document.createElement('div');
+        row.className = `drop-row ${rarityClass}`;
+        row.innerHTML = `
+          <span class="drop-row-name">${r.nameTc}</span>
+          <span class="drop-row-chance">${chance}%</span>
+        `;
+        row.addEventListener('click', () => {
+          const key = `item:${r.itemId}`;
+          if (dataStore.getEntity(key)) this.onNavigateEntity?.(key);
+        });
+        container.appendChild(row);
+      });
+    };
+
+    this.bodyEl.querySelectorAll('#ins-relic-refinements .filter-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeRefinement = btn.dataset.ref;
+        this.bodyEl.querySelectorAll('#ins-relic-refinements .filter-tab').forEach((b) => b.classList.toggle('active', b === btn));
+        renderRewards();
+      });
+    });
+    renderRewards();
+
+    // Also render mission nodes where this relic drops!
+    const neighborsFrag = this._renderGroupedNeighbors(entity.id, ['DROPS_ITEM']);
+    if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
+
+    this.footerEl.innerHTML = `
+      <span style="font-size:11px;color:var(--text-muted);">支援所有精煉機率（含 8 格鎮魂永恆遺物）</span>
+    `;
+  }
+
+  // =========================================================================
+  // 6. Resource / Component / Drop Item Inspector
+  // =========================================================================
+  renderItem(entity, item) {
+    this.emblemEl.innerHTML = `<span style="font-size:16px;">◆</span>`;
+    this.emblemEl.style.color = '#10b981';
+    this.kickerEl.textContent = `${ENTITY_TYPE_LABELS.item} // ${item?.rarity || 'RESOURCE'}`;
+    this.titleEl.textContent = item?.nameTc || entity.nameTc;
+
+    this.bodyEl.innerHTML = item?.descTc
+      ? `<div class="detail-desc">${item.descTc}</div>`
+      : `<div class="detail-desc">${item?.nameEn || entity.nameEn}</div>`;
+
+    // Planet sources get a special "飛往 3D 星圖" shortcut!
+    const planetEdges = dataStore.getNeighbors(entity.id).filter((e) => e.rel === 'RESOURCE_IN');
+    if (planetEdges.length > 0) {
+      const pSec = document.createElement('section');
+      pSec.className = 'section-block';
+      pSec.innerHTML = `<div class="section-label"><span>產出星域（點擊飛往 3D 星圖）</span><span class="count-pill">${planetEdges.length}</span></div>`;
+      const wrap = document.createElement('div');
+      wrap.className = 'chip-list';
+      planetEdges.forEach((edge) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'entity-chip chip-planet';
+        btn.innerHTML = `<span>🌍 ${edge.entity.nameTc}</span><span class="chip-meta">飛往 3D</span>`;
+        btn.addEventListener('click', () => this.onFlyToPlanet?.(edge.entity.rawId, true));
+        wrap.appendChild(btn);
+      });
+      pSec.appendChild(wrap);
+      this.bodyEl.appendChild(pSec);
+    }
+
+    const neighborsFrag = this._renderGroupedNeighbors(entity.id, ['RESOURCE_IN']);
+    if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
+
+    this.footerEl.innerHTML = `
+      <span style="font-size:11px;color:var(--text-muted);">點擊任一關聯物件即可在星雲中繼續延伸探索</span>
+    `;
+  }
+
+  renderGeneric(entity) {
+    this.emblemEl.innerHTML = '◆';
+    this.kickerEl.textContent = ENTITY_TYPE_LABELS[entity.type] || entity.type;
+    this.titleEl.textContent = entity.nameTc;
+    this.bodyEl.innerHTML = '';
+    const frag = this._renderGroupedNeighbors(entity.id);
+    if (frag) this.bodyEl.appendChild(frag);
+    this.footerEl.innerHTML = '';
+  }
+}

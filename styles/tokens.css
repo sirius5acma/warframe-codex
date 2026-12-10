@@ -1,0 +1,44 @@
+:root {
+  --wf-void: #060913;
+  --wf-void-deep: #04060d;
+  --wf-panel: rgba(8, 13, 24, 0.82);
+  --wf-panel-strong: rgba(10, 15, 28, 0.94);
+  --wf-gold: #d9b878;
+  --wf-gold-bright: #f2da9f;
+  --wf-gold-dim: rgba(217, 184, 120, 0.28);
+  --wf-cyan: #6ee7f9;
+  --wf-cyan-dim: rgba(110, 231, 249, 0.24);
+  --wf-steel: #e05a47;
+  --wf-emerald: #10b981;
+  --wf-violet: #a78bfa;
+  --wf-rose: #f472b6;
+  --wf-amber: #fbbf24;
+
+  --accent-primary: var(--wf-gold);
+  --accent-bright: var(--wf-gold-bright);
+  --accent-glow: rgba(217, 184, 120, 0.32);
+
+  --text-main: #edf3fa;
+  --text-sub: rgba(214, 226, 242, 0.78);
+  --text-muted: rgba(173, 191, 214, 0.56);
+
+  /* Entity Type Colors (Single Source of Truth across Graph, Omnibox, Inspector) */
+  --type-warframe: #38bdf8;
+  --type-weapon: #fbbf24;
+  --type-relic: #a78bfa;
+  --type-item: #10b981;
+  --type-node: #f472b6;
+  --type-planet: #f2da9f;
+
+  --font-sans: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Cinzel", "Noto Sans TC", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --ease-wf: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.steel-path {
+  --accent-primary: #e05a47;
+  --accent-bright: #ff9c87;
+  --accent-glow: rgba(224, 90, 71, 0.38);
+  --wf-gold-dim: rgba(224, 90, 71, 0.38);
+}
