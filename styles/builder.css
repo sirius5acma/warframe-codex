@@ -1,0 +1,476 @@
+/* ============================================================================
+   100% Traditional Chinese Dynamic Warframe MOD Card & Build Simulator Styles
+============================================================================ */
+
+/* --- Dynamic MOD Card --- */
+.wf-mod-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #101726 0%, #090d18 100%);
+  border: 2px solid #9ca3af;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+  transition: transform 0.18s var(--ease-wf), box-shadow 0.18s ease, border-color 0.18s ease;
+  min-height: 220px;
+}
+
+.wf-mod-card.compact {
+  min-height: 192px;
+}
+
+.wf-mod-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.78);
+}
+
+.wf-mod-card.already-installed {
+  opacity: 0.45;
+  filter: grayscale(0.4);
+}
+
+/* Authentic Rarity Borders & Accents */
+.wf-mod-card.rarity-common    { border-color: #c68642; --mod-accent: #e0a060; }
+.wf-mod-card.rarity-uncommon  { border-color: #cbd5e1; --mod-accent: #e2e8f0; }
+.wf-mod-card.rarity-rare      { border-color: #eab308; --mod-accent: #fde047; }
+.wf-mod-card.rarity-legendary {
+  border-color: #e2e8f0;
+  --mod-accent: #f8fafc;
+  box-shadow: 0 0 16px rgba(226, 232, 240, 0.25), 0 6px 18px rgba(0, 0, 0, 0.65);
+}
+.wf-mod-card.rarity-umbra {
+  border-color: #f59e0b;
+  --mod-accent: #fcd34d;
+  background: linear-gradient(180deg, #1b1710 0%, #090807 100%);
+}
+
+.mod-card-art-wrap {
+  position: relative;
+  height: 82px;
+  background: #0a101e;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.wf-mod-card.compact .mod-card-art-wrap {
+  height: 68px;
+}
+
+.mod-card-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+.mod-card-art-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 9, 19, 0.15) 0%, rgba(9, 13, 24, 0.92) 100%);
+}
+
+.mod-drain-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  background: rgba(6, 10, 20, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f8fbff;
+}
+
+.mod-drain-badge.drain-match    { color: #4ade80; border-color: #4ade80; }
+.mod-drain-badge.drain-mismatch { color: #f87171; border-color: #f87171; }
+
+.mod-exilus-tag {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  background: rgba(110, 231, 249, 0.22);
+  border: 1px solid rgba(110, 231, 249, 0.55);
+  color: #cffafe;
+}
+
+.mod-card-remove {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  background: rgba(127, 29, 29, 0.85);
+  border: 1px solid #f87171;
+  color: #fee2e2;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mod-card-remove.static-remove {
+  position: static;
+  flex-shrink: 0;
+}
+
+.mod-card-body {
+  padding: 6px 9px 4px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+}
+
+.mod-card-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--mod-accent, #f2da9f);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mod-card-stats {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #dbe7f7;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mod-card-footer {
+  padding: 5px 7px 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.mod-pips-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+}
+
+.mod-pips {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: nowrap;
+  justify-content: center;
+}
+
+.mod-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+
+.wf-mod-card.compact .mod-pip {
+  width: 5px;
+  height: 5px;
+}
+
+.mod-pip.filled {
+  background: #6ee7f9;
+  border-color: #cffafe;
+  box-shadow: 0 0 6px #6ee7f9;
+}
+
+.mod-rank-btn {
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(217, 184, 120, 0.45);
+  background: rgba(10, 16, 30, 0.9);
+  color: var(--wf-gold-bright);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mod-source-btn {
+  padding: 2px 8px;
+  font-size: 11px;
+  background: rgba(167, 139, 250, 0.14);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  color: #e9d5ff;
+  cursor: pointer;
+}
+
+.mod-source-btn:hover {
+  background: rgba(167, 139, 250, 0.3);
+  color: #fff;
+}
+
+/* --- Dynamic Arcane Card --- */
+.wf-arcane-card {
+  padding: 10px 11px;
+  background: linear-gradient(135deg, rgba(28, 18, 42, 0.9), rgba(10, 15, 28, 0.94));
+  border: 1.5px solid rgba(232, 121, 249, 0.48);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.wf-arcane-card:hover {
+  border-color: #f0abfc;
+  transform: translateY(-2px);
+}
+
+.wf-arcane-card.already-installed {
+  opacity: 0.45;
+}
+
+.arcane-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.arcane-card-img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.arcane-card-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f5d0fe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arcane-card-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.arcane-card-stats {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+/* --- Interactive Build Simulator Modal --- */
+.builder-drawer {
+  width: min(1320px, 98vw);
+  height: min(90vh, 880px);
+  background: var(--wf-panel-strong);
+  border: 1px solid rgba(217, 184, 120, 0.45);
+  border-top: 2px solid var(--accent-primary);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.85);
+}
+
+.builder-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+  background: rgba(6, 10, 19, 0.72);
+  border-bottom: 1px solid rgba(217, 184, 120, 0.16);
+}
+
+.builder-target-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.builder-target-select {
+  width: 260px;
+}
+
+.builder-capacity-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.builder-cap-meter {
+  width: 170px;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(217, 184, 120, 0.35);
+  overflow: hidden;
+}
+
+.builder-cap-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #6ee7f9);
+  transition: width 0.25s ease;
+}
+
+.builder-cap-fill.over-cap {
+  background: linear-gradient(90deg, #ef4444, #f87171);
+}
+
+.builder-workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.35fr 0.95fr;
+  overflow: hidden;
+}
+
+.builder-left {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-right: 1px solid rgba(217, 184, 120, 0.16);
+}
+
+.builder-right {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  background: rgba(5, 9, 18, 0.52);
+}
+
+.builder-top-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.builder-main-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.builder-slot {
+  background: rgba(11, 17, 32, 0.78);
+  border: 1px solid rgba(217, 184, 120, 0.22);
+  border-radius: 6px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  min-width: 0;
+}
+
+.builder-slot.selected {
+  border-color: var(--wf-cyan);
+  box-shadow: 0 0 0 2px rgba(110, 231, 249, 0.22);
+}
+
+.builder-slot.bonus-slot {
+  border-color: rgba(242, 218, 159, 0.48);
+}
+
+.builder-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.builder-slot-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slot-pol-btn {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(217, 184, 120, 0.35);
+  color: var(--wf-cyan);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.slot-pol-btn:hover {
+  background: rgba(110, 231, 249, 0.18);
+}
+
+.builder-slot-empty {
+  min-height: 108px;
+  border: 1px dashed rgba(217, 184, 120, 0.26);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 19px;
+}
+
+.builder-slot-empty small {
+  font-size: 12px;
+}
+
+.builder-picker-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
+  gap: 10px;
+  align-content: start;
+  padding-right: 4px;
+}
+
+.builder-meta-row {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 10px;
+}
+
+@media (max-width: 1050px) {
+  .builder-workspace {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .builder-main-slots {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

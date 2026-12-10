@@ -1,8 +1,8 @@
 {
-  "version": "425b571d446a",
-  "sourceHash": "425b571d446ae0608fba2b918017adc3",
-  "generatedAt": "2026-12-10T21:52:04.050Z",
-  "latestChangelogId": "official-2026-12-kullervo-prime",
+  "version": "7b0eebf1b584",
+  "sourceHash": "7b0eebf1b58499c839c9d775e84cfd82",
+  "generatedAt": "2026-12-10T22:32:06.391Z",
+  "latestChangelogId": "site-v1.2-mod-builder",
   "stats": {
     "planets": 29,
     "nodes": 341,
@@ -13,9 +13,11 @@
     "pendingWarframesAdded": 1,
     "weapons": 618,
     "pendingWeaponsAdded": 2,
-    "entities": 4118,
+    "mods": 1222,
+    "arcanes": 172,
+    "entities": 5279,
     "directedEdges": 29360,
-    "items": 2175,
+    "items": 1942,
     "missingTranslations": 3
   }
 }

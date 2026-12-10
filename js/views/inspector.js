@@ -1,5 +1,6 @@
 import { dataStore, ENTITY_TYPE_LABELS, EDGE_REL_LABELS } from '../core/data-store.js';
 import { FACTION_COLORS, getFactionSvgMarkup, getMissionIconSvg } from './icons.js';
+import { POLARITY_LABELS, createModCardElement, createArcaneCardElement } from './mod-card.js';
 
 const REFINEMENT_TABS = [
   { id: 'intact', label: '完整' },
@@ -16,6 +17,7 @@ export class InspectorView {
     onToggleNodeCleared,
     onDeleteCustomNode,
     onOpenAddNodeModal,
+    onOpenBuilder,
     onClose,
   }) {
     this.panelEl = document.getElementById('inspector-panel');
@@ -32,6 +34,7 @@ export class InspectorView {
     this.onToggleNodeCleared = onToggleNodeCleared;
     this.onDeleteCustomNode = onDeleteCustomNode;
     this.onOpenAddNodeModal = onOpenAddNodeModal;
+    this.onOpenBuilder = onOpenBuilder;
     this.onClose = onClose;
 
     this.currentEntityKey = null;
@@ -95,6 +98,12 @@ export class InspectorView {
       case 'relic':
         this.renderRelic(entity, detail);
         break;
+      case 'mod':
+        this.renderMod(entity, detail);
+        break;
+      case 'arcane':
+        this.renderArcane(entity, detail);
+        break;
       case 'resource':
       case 'component':
       case 'item':
@@ -126,7 +135,7 @@ export class InspectorView {
       byRel.get(edge.rel).push(edge);
     }
 
-    const typeRank = { warframe: 1, weapon: 2, relic: 3, component: 4, resource: 5, node: 6, planet: 7 };
+    const typeRank = { warframe: 1, weapon: 2, mod: 3, arcane: 4, relic: 5, component: 6, resource: 7, node: 8, planet: 9 };
     const frag = document.createDocumentFragment();
 
     for (const [rel, rawList] of byRel.entries()) {
@@ -466,7 +475,14 @@ export class InspectorView {
         sec.className = 'section-block';
         sec.innerHTML = `<div class="section-label"><span>${title}</span><span class="count-pill">${items.length}</span></div>`;
         items.forEach((d) => {
-          const targetKey = d.targetType === 'relic' ? `relic:${d.targetId}` : `item:${d.targetId}`;
+          const targetKey =
+            d.targetType === 'relic'
+              ? `relic:${d.targetId}`
+              : d.targetType === 'mod'
+              ? `mod:${d.targetId}`
+              : d.targetType === 'arcane'
+              ? `arcane:${d.targetId}`
+              : `item:${d.targetId}`;
           const row = document.createElement('div');
           row.className = `drop-row${d.chance <= 5 ? ' rarity-rare' : d.chance <= 15 ? ' rarity-uncommon' : ' rarity-common'}`;
           row.innerHTML = `
@@ -564,8 +580,11 @@ export class InspectorView {
     this.bodyEl.appendChild(abSec);
 
     this.footerEl.innerHTML = `
-      <span style="font-size:13px;color:var(--text-muted);">點擊星雲部件即可展開／確認收合子分支</span>
+      <button type="button" class="wf-btn btn-gold" id="btn-ins-open-builder" style="width:100%;">🛠️ 進入「${wf.nameTc}」互動配卡模擬</button>
     `;
+    this.footerEl.querySelector('#btn-ins-open-builder').addEventListener('click', () => {
+      this.onOpenBuilder?.('warframe', wf.id);
+    });
   }
 
   // =========================================================================
@@ -603,8 +622,11 @@ export class InspectorView {
     if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
 
     this.footerEl.innerHTML = `
-      <span style="font-size:11px;color:var(--text-muted);">${wpn.nameEn} · 點擊部件可展開／收合遺物與星圖</span>
+      <button type="button" class="wf-btn btn-gold" id="btn-ins-open-builder" style="width:100%;">🛠️ 進入「${wpn.nameTc}」互動配卡模擬</button>
     `;
+    this.footerEl.querySelector('#btn-ins-open-builder').addEventListener('click', () => {
+      this.onOpenBuilder?.('weapon', wpn.id);
+    });
   }
 
   // =========================================================================
@@ -670,8 +692,122 @@ export class InspectorView {
     if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
 
     this.footerEl.innerHTML = `
-      <span style="font-size:11px;color:var(--text-muted);">支援所有精煉機率（含 8 格鎮魂永恆遺物）</span>
+      <span style="font-size:12px;color:var(--text-muted);">支援所有精煉機率（含 8 格鎮魂永恆遺物）</span>
     `;
+  }
+
+  // =========================================================================
+  // 5.5 MOD Inspector (Interactive 100% Traditional Chinese Dynamic Card!)
+  // =========================================================================
+  renderMod(entity, mod) {
+    if (!mod) {
+      this.renderGeneric(entity);
+      return;
+    }
+    const rarityLabels = {
+      common: '常見（銅）',
+      uncommon: '罕見（銀）',
+      rare: '稀有（金）',
+      legendary: '傳奇 / Prime',
+    };
+
+    this.emblemEl.innerHTML = `<span style="font-size:16px;">◈</span>`;
+    this.emblemEl.style.color = '#2dd4bf';
+    this.kickerEl.textContent = `MOD // ${mod.compatName || mod.slotGroup.toUpperCase()} // ${rarityLabels[mod.rarityId] || mod.rarityId}`;
+    this.titleEl.textContent = mod.nameTc;
+
+    let currentRank = mod.maxRank || 0;
+    this.bodyEl.innerHTML = `
+      <div id="ins-mod-card-host" style="max-width:270px;margin:0 auto;width:100%;"></div>
+      <div class="telemetry-strip">
+        <div class="tele-cell"><span class="tele-label">極性</span><span class="tele-value">${POLARITY_LABELS[mod.polarityId] || mod.polarityId}</span></div>
+        <div class="tele-cell"><span class="tele-label">容量範圍</span><span class="tele-value">${mod.baseDrain} → ${mod.baseDrain + mod.maxRank}</span></div>
+        <div class="tele-cell"><span class="tele-label">最高等級</span><span class="tele-value">Rank ${mod.maxRank}</span></div>
+      </div>
+    `;
+
+    const renderInteractiveCard = () => {
+      const host = this.bodyEl.querySelector('#ins-mod-card-host');
+      if (!host) return;
+      host.innerHTML = '';
+      const card = createModCardElement(mod, {
+        rank: currentRank,
+        isBonusSlot: mod.slotKind === 'aura' || mod.slotKind === 'stance',
+        interactiveRank: mod.maxRank > 0,
+        onRankChange: (newRank) => {
+          currentRank = newRank;
+          renderInteractiveCard();
+        },
+      });
+      card.style.cursor = 'default';
+      host.appendChild(card);
+    };
+    renderInteractiveCard();
+
+    const neighborsFrag = this._renderGroupedNeighbors(entity.id);
+    if (neighborsFrag) {
+      this.bodyEl.appendChild(neighborsFrag);
+    } else {
+      const note = document.createElement('div');
+      note.className = 'detail-desc';
+      note.textContent = `${mod.nameEn}：此 MOD 透過敵人擊殺、Baro 虛空商人、集團聲望、密室或特定活動取得（非任務結算輪次獎勵池）。`;
+      this.bodyEl.appendChild(note);
+    }
+
+    this.footerEl.innerHTML = `
+      <button type="button" class="wf-btn btn-gold" id="btn-mod-open-builder" style="width:100%;">🛠️ 開啟配卡模擬器試裝 MOD</button>
+    `;
+    this.footerEl.querySelector('#btn-mod-open-builder').addEventListener('click', () => {
+      this.onOpenBuilder?.(mod.slotGroup === 'warframe' ? 'warframe' : 'weapon', null);
+    });
+  }
+
+  // =========================================================================
+  // 5.6 Arcane Inspector
+  // =========================================================================
+  renderArcane(entity, arcane) {
+    if (!arcane) {
+      this.renderGeneric(entity);
+      return;
+    }
+    this.emblemEl.innerHTML = `<span style="font-size:17px;">✦</span>`;
+    this.emblemEl.style.color = '#e879f9';
+    this.kickerEl.textContent = `ARCANE // ${arcane.typeEn || arcane.slotGroup.toUpperCase()}`;
+    this.titleEl.textContent = arcane.nameTc;
+
+    this.bodyEl.innerHTML = `<div id="ins-arcane-card-host"></div>`;
+    const host = this.bodyEl.querySelector('#ins-arcane-card-host');
+    const card = createArcaneCardElement(arcane, { rank: arcane.maxRank });
+    card.style.cursor = 'default';
+    host.appendChild(card);
+
+    if (Array.isArray(arcane.rankStatsTc) && arcane.rankStatsTc.length > 0) {
+      const rankSec = document.createElement('section');
+      rankSec.className = 'section-block';
+      rankSec.innerHTML = `<div class="section-label"><span>各等級效果成長</span><span class="count-pill">Rank 0–${arcane.maxRank}</span></div>`;
+      arcane.rankStatsTc.forEach((lines, idx) => {
+        const row = document.createElement('div');
+        row.className = 'ability-row';
+        row.innerHTML = `
+          <div>
+            <div class="ability-title">等級 ${idx}${idx === arcane.maxRank ? '（滿級）' : ''}</div>
+            <div class="ability-desc">${lines.join(' · ') || '—'}</div>
+          </div>
+        `;
+        rankSec.appendChild(row);
+      });
+      this.bodyEl.appendChild(rankSec);
+    }
+
+    const neighborsFrag = this._renderGroupedNeighbors(entity.id);
+    if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
+
+    this.footerEl.innerHTML = `
+      <button type="button" class="wf-btn btn-gold" id="btn-arc-open-builder" style="width:100%;">🛠️ 開啟配卡模擬器試裝賦能</button>
+    `;
+    this.footerEl.querySelector('#btn-arc-open-builder').addEventListener('click', () => {
+      this.onOpenBuilder?.(arcane.slotGroup === 'warframe' ? 'warframe' : 'weapon', null);
+    });
   }
 
   // =========================================================================
@@ -712,7 +848,7 @@ export class InspectorView {
     if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
 
     this.footerEl.innerHTML = `
-      <span style="font-size:11px;color:var(--text-muted);">點擊任一關聯物件即可在星雲中繼續延伸探索</span>
+      <span style="font-size:12px;color:var(--text-muted);">點擊任一關聯物件即可在星雲中繼續延伸探索</span>
     `;
   }
 

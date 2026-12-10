@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles/tokens.css" />
   <link rel="stylesheet" href="./styles/app.css" />
+  <link rel="stylesheet" href="./styles/builder.css" />
   <script src="https://cdn.jsdelivr.net/npm/force-graph@1.47.4/dist/force-graph.min.js"></script>
   <script type="importmap">
     {
@@ -52,6 +53,8 @@
     <div class="wf-panel graph-legend">
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-warframe); color: var(--type-warframe);"></span>戰甲</span>
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-weapon); color: var(--type-weapon);"></span>武器</span>
+      <span class="legend-item"><span class="legend-dot" style="background: var(--type-mod); color: var(--type-mod);"></span>MOD</span>
+      <span class="legend-item"><span class="legend-dot" style="background: var(--type-arcane); color: var(--type-arcane);"></span>賦能</span>
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-relic); color: var(--type-relic);"></span>遺物</span>
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-component); color: var(--type-component);"></span>裝備部件</span>
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-resource); color: var(--type-resource);"></span>資源材料</span>
@@ -84,7 +87,7 @@
         </div>
       </div>
 
-      <!-- Global Omnibox Search (Warframes / Weapons / Relics / Nodes / Resources / Planets) -->
+      <!-- Global Omnibox Search (Warframes / Weapons / Mods / Arcanes / Relics / Nodes / Resources / Planets) -->
       <div class="omnibox-wrap" id="omnibox-wrap">
         <div class="omnibox-input-row">
           <span class="omnibox-icon" aria-hidden="true">
@@ -97,7 +100,7 @@
             id="omnibox-input"
             class="omnibox-input"
             type="text"
-            placeholder="全域搜尋戰甲、武器、遺物、材料、節點..."
+            placeholder="搜尋戰甲、武器、MOD、賦能、遺物、節點..."
             autocomplete="off"
           />
           <button id="omnibox-clear" class="omnibox-clear hidden" type="button" aria-label="清除搜尋">✕</button>
@@ -111,7 +114,10 @@
       <button id="btn-mode-graph" class="wf-icon-btn" type="button" data-mode="graph">關聯星雲</button>
       <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="warframes">戰甲圖鑑</button>
       <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="weapons">軍械庫</button>
-      <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="relics">虛空遺物</button>
+      <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="mods">MOD</button>
+      <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="arcanes">賦能</button>
+      <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="relics">遺物</button>
+      <button id="btn-open-builder" class="wf-btn btn-gold" type="button" title="開啟互動式全繁中配卡模擬器">配卡模擬</button>
       <button id="btn-open-changelog" class="wf-icon-btn" type="button" title="檢視官方同步與網站更新日誌">
         <span>更新日誌</span>
         <span id="changelog-dot" class="unread-dot hidden" aria-hidden="true"></span>
@@ -272,6 +278,67 @@
         <button type="button" class="filter-tab" data-cat="site">網站功能更新</button>
       </div>
       <div id="changelog-list" class="changelog-list"></div>
+    </div>
+  </div>
+
+  <!-- Interactive Build Simulator Modal (Step 1 — Pure-ID) -->
+  <div id="builder-backdrop" class="catalog-backdrop" aria-hidden="true">
+    <div class="builder-drawer" role="dialog" aria-modal="true" aria-labelledby="builder-modal-title">
+      <div class="catalog-header">
+        <div>
+          <div class="brand-kicker">WARFRAME CODEX // INTERACTIVE BUILD SIMULATOR</div>
+          <h2 id="builder-modal-title" class="modal-title">互動式配卡模擬器（全繁中動態卡面 · 純 ID 分享連結）</h2>
+        </div>
+        <button id="btn-close-builder" class="close-btn" type="button" aria-label="關閉配卡模擬器">✕</button>
+      </div>
+
+      <div class="builder-toolbar">
+        <div class="builder-target-bar">
+          <div id="builder-type-tabs" class="filter-tabs">
+            <button type="button" class="filter-tab active" data-btype="warframe">戰甲配卡</button>
+            <button type="button" class="filter-tab" data-btype="weapon">武器配卡</button>
+          </div>
+          <select id="builder-target-select" class="wf-select builder-target-select" aria-label="選擇裝備"></select>
+          <button id="btn-builder-potato" class="wf-icon-btn active" type="button" title="切換是否安裝 Orokin 反應爐／催化劑">⚡ 已裝反應爐／催化劑 (60)</button>
+        </div>
+
+        <div class="builder-capacity-wrap">
+          <div>
+            <div id="builder-capacity-text" style="font-size:13.5px;margin-bottom:4px;">剩餘容量 60（已用 0 / 60）</div>
+            <div class="builder-cap-meter"><div id="builder-capacity-fill" class="builder-cap-fill" style="width:0%"></div></div>
+          </div>
+          <button id="btn-builder-clear" class="wf-icon-btn" type="button">清空槽位</button>
+          <button id="btn-builder-share" class="wf-btn btn-gold" type="button" title="產生並複製純 ID 配置分享網址">複製純 ID 配置連結</button>
+        </div>
+      </div>
+
+      <div class="builder-workspace">
+        <div class="builder-left">
+          <div class="section-block">
+            <div class="section-label"><span>光環／架式 · 特殊功能 · 賦能槽（點擊極性圖示可模擬 Forma 極化）</span></div>
+            <div id="builder-top-slots" class="builder-top-slots"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label"><span>主要 MOD 槽位（8 格 · 點選槽位後於右側挑選 MOD）</span></div>
+            <div id="builder-main-slots" class="builder-main-slots"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label"><span>配置標題與備註（會一併編入純 ID 分享連結）</span></div>
+            <div class="builder-meta-row">
+              <input id="builder-build-title" class="wf-input" type="text" placeholder="配置名稱（例：鋼韌核彈伏特）" maxlength="40" />
+              <input id="builder-build-notes" class="wf-input" type="text" placeholder="玩法備註（例：4 技清場 + 充沛賦能續航）" maxlength="120" />
+            </div>
+          </div>
+        </div>
+
+        <div class="builder-right">
+          <div class="section-label"><span id="builder-picker-title">挑選相容 MOD</span></div>
+          <input id="builder-picker-search" class="wf-input" type="text" placeholder="搜尋 MOD／賦能中英文名稱或效果（例：強度、多重、充沛）..." autocomplete="off" />
+          <div id="builder-picker-grid" class="builder-picker-grid"></div>
+        </div>
+      </div>
     </div>
   </div>
 

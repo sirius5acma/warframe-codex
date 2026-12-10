@@ -4,12 +4,14 @@ import { StarChart3DView } from './views/starchart-3d.js';
 import { LinkGraphView } from './views/link-graph.js';
 import { InspectorView } from './views/inspector.js';
 import { CatalogAndOmniboxController } from './views/catalog.js';
+import { BuildSimulatorView } from './views/builder.js';
 
 let appMode = 'starchart'; // 'starchart' | 'graph'
 let starChart = null;
 let linkGraph = null;
 let inspector = null;
 let catalog = null;
+let buildSimulator = null;
 let toastTimer = null;
 
 function showToast(msg) {
@@ -207,11 +209,16 @@ function bindTopBarAndModals() {
     }
   });
 
+  document.getElementById('btn-open-builder')?.addEventListener('click', () => {
+    buildSimulator?.open();
+  });
+
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (document.getElementById('collapse-modal-backdrop').classList.contains('open')) closeCollapseConfirmModal();
       else if (document.getElementById('changelog-backdrop').classList.contains('open')) closeChangelogModal();
       else if (modalBackdrop.classList.contains('open')) closeModal();
+      else if (buildSimulator?.isOpen()) buildSimulator.close();
       else if (catalog.isCatalogOpen()) catalog.closeCatalog();
       else if (inspector.isOpen() && appMode === 'starchart') {
         inspector.close();
@@ -225,9 +232,16 @@ function handleInitialDeepLink() {
   const hash = window.location.hash.replace(/^#/, '');
   if (!hash) return;
   const params = new URLSearchParams(hash);
+  const buildEncoded = params.get('build');
   const entityKey = params.get('entity');
   const planetId = params.get('planet');
-  if (entityKey && dataStore.getEntity(entityKey)) {
+  if (buildEncoded) {
+    const importedBuild = BuildSimulatorView.decodeBuildHash(buildEncoded);
+    if (importedBuild) {
+      buildSimulator?.open({ importedBuild });
+      showToast('已從純 ID 配置連結還原完整配卡');
+    }
+  } else if (entityKey && dataStore.getEntity(entityKey)) {
     navigateToGraphEntity(entityKey, false);
   } else if (planetId && dataStore.getPlanet(planetId)) {
     flyToPlanetIn3D(planetId, true);
@@ -375,6 +389,7 @@ async function bootstrap() {
       document.getElementById('add-modal-backdrop').classList.contains('open') ||
       document.getElementById('collapse-modal-backdrop').classList.contains('open') ||
       document.getElementById('changelog-backdrop').classList.contains('open') ||
+      (buildSimulator && buildSimulator.isOpen()) ||
       (catalog && catalog.isCatalogOpen());
 
     starChart = new StarChart3DView({
@@ -407,6 +422,11 @@ async function bootstrap() {
       },
     });
 
+    buildSimulator = new BuildSimulatorView({
+      onInspectEntity: (entityKey) => navigateToGraphEntity(entityKey, false),
+      onToast: showToast,
+    });
+
     inspector = new InspectorView({
       onNavigateEntity: (entityKey) => navigateToGraphEntity(entityKey, appMode === 'graph'),
       onFlyToPlanet: (planetId, switchTo3D = true) => flyToPlanetIn3D(planetId, switchTo3D),
@@ -429,6 +449,9 @@ async function bootstrap() {
         backdrop.classList.add('open');
         backdrop.setAttribute('aria-hidden', 'false');
         setTimeout(() => document.getElementById('input-title').focus(), 60);
+      },
+      onOpenBuilder: (targetType, targetId) => {
+        buildSimulator.open({ targetType, targetId });
       },
       onClose: () => {
         if (appMode === 'starchart') starChart.resetView();

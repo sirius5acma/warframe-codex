@@ -9,6 +9,8 @@ export const ENTITY_TYPE_LABELS = {
   warframe: '戰甲',
   weapon: '武器',
   relic: '遺物',
+  mod: 'MOD',
+  arcane: '賦能',
   resource: '資源材料',
   component: '裝備部件',
   node: '任務節點',
@@ -19,6 +21,8 @@ export const ENTITY_TYPE_COLORS = {
   warframe: '#38bdf8',
   weapon: '#fbbf24',
   relic: '#a78bfa',
+  mod: '#2dd4bf',
+  arcane: '#e879f9',
   resource: '#10b981',
   component: '#fb923c',
   node: '#f472b6',
@@ -131,6 +135,8 @@ class CodexDataStore {
       weapons: 'weaponsIndex.json',
       relics: 'relicIndex.json',
       items: 'itemsIndex.json',
+      mods: 'modsIndex.json',
+      arcanes: 'arcanesIndex.json',
       changelog: 'changelog.json',
     };
     const fileName = fileMap[name];
@@ -205,6 +211,14 @@ class CodexDataStore {
         const map = await this.loadCatalog('relics');
         return { entity, detail: map[entity.rawId] || null };
       }
+      case 'mod': {
+        const map = await this.loadCatalog('mods');
+        return { entity, detail: map[entity.rawId] || null };
+      }
+      case 'arcane': {
+        const map = await this.loadCatalog('arcanes');
+        return { entity, detail: map[entity.rawId] || null };
+      }
       case 'resource':
       case 'component':
       case 'item': {
@@ -238,7 +252,17 @@ class CodexDataStore {
       }
     }
 
-    const typePriority = { warframe: 1, weapon: 2, planet: 3, relic: 4, resource: 5, component: 6, node: 7 };
+    const typePriority = {
+      warframe: 1,
+      weapon: 2,
+      mod: 3,
+      arcane: 4,
+      planet: 5,
+      relic: 6,
+      resource: 7,
+      component: 8,
+      node: 9,
+    };
     const sortFn = (a, b) => (typePriority[a.type] || 9) - (typePriority[b.type] || 9);
 
     return [...exact.sort(sortFn), ...prefix.sort(sortFn), ...partial.sort(sortFn)].slice(0, limit);

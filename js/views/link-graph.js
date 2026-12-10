@@ -305,6 +305,14 @@ export class LinkGraphView {
       return [...resources, ...junctions, ...nodes];
     }
 
+    if (entity.type === 'mod' || entity.type === 'arcane') {
+      const dropNodes = all
+        .filter((e) => e.rel === 'DROPS_AT')
+        .sort((a, b) => (b.meta?.chance || 0) - (a.meta?.chance || 0))
+        .slice(0, 12);
+      return dropNodes.length > 0 ? dropNodes : all.slice(0, 12);
+    }
+
     return all.slice(0, 12);
   }
 

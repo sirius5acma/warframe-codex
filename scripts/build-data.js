@@ -8,6 +8,7 @@ import { buildPlanetsAndNodes } from './builders/planets.js';
 import { buildRelics } from './builders/relics.js';
 import { buildWarframes } from './builders/warframes.js';
 import { buildWeapons } from './builders/weapons.js';
+import { buildModsAndArcanes } from './builders/mods.js';
 import { buildKnowledgeGraph } from './builders/graph.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -20,6 +21,7 @@ const SOURCES = {
   exportRecipes: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportRecipes.json',
   exportWarframes: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportWarframes.json',
   exportWeapons: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportWeapons.json',
+  exportUpgrades: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportUpgrades.json',
   dictTc: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/dict.tc.json',
   dictEn: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/dict.en.json',
   solNodes: 'https://raw.githubusercontent.com/wfcd/warframe-worldstate-data/master/data/solNodes.json',
@@ -29,6 +31,8 @@ const SOURCES = {
   wfcdPrimary: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Primary.json',
   wfcdSecondary: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Secondary.json',
   wfcdMelee: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Melee.json',
+  wfcdMods: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Mods.json',
+  wfcdArcanes: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Arcanes.json',
 };
 
 async function main() {
@@ -85,7 +89,7 @@ async function main() {
     overrides,
   });
 
-  console.log('🌌 [4/6] 建置星域、節點、遺物、戰甲與武器純 ID 索引...');
+  console.log('🌌 [4/6] 建置星域、節點、遺物、戰甲、武器、MOD 與賦能純 ID 索引...');
   const planetsRes = buildPlanetsAndNodes({
     exportRegions: fetched.exportRegions.data,
     solNodes: fetched.solNodes.data,
@@ -117,6 +121,13 @@ async function main() {
     i18n,
   });
 
+  const modsRes = buildModsAndArcanes({
+    wfcdMods: fetched.wfcdMods.data,
+    wfcdArcanes: fetched.wfcdArcanes.data,
+    exportUpgrades: fetched.exportUpgrades.data,
+    i18n,
+  });
+
   console.log('🕸️ [5/6] 建置跨物件雙向關聯圖譜 (Knowledge Graph)...');
   const graphRes = buildKnowledgeGraph({
     planetIndex: planetsRes.planetIndex,
@@ -126,6 +137,8 @@ async function main() {
     relicIndex: relicsRes.relicIndex,
     warframesIndex: warframesRes.warframesIndex,
     weaponsIndex: weaponsRes.weaponsIndex,
+    modsIndex: modsRes.modsIndex,
+    arcanesIndex: modsRes.arcanesIndex,
     i18n,
   });
 
@@ -222,6 +235,8 @@ async function main() {
   writeCompactJson('relicIndex.json', relicsRes.relicIndex);
   writeCompactJson('warframesIndex.json', warframesRes.warframesIndex);
   writeCompactJson('weaponsIndex.json', weaponsRes.weaponsIndex);
+  writeCompactJson('modsIndex.json', modsRes.modsIndex);
+  writeCompactJson('arcanesIndex.json', modsRes.arcanesIndex);
   writeCompactJson('itemsIndex.json', graphRes.itemsIndex);
   writeCompactJson('graphIndex.json', graphRes.graphIndex);
   writeCompactJson('searchIndex.json', graphRes.searchIndex);
@@ -238,6 +253,7 @@ async function main() {
       ...relicsRes.stats,
       ...warframesRes.stats,
       ...weaponsRes.stats,
+      ...modsRes.stats,
       ...graphRes.stats,
       missingTranslations: missingReport.length,
     },

@@ -293,6 +293,8 @@ body.inspector-open .hud-top-bar {
 .type-component { color: var(--type-component); background: rgba(251, 146, 60, 0.12); }
 .type-node      { color: var(--type-node);      background: rgba(244, 114, 182, 0.12); }
 .type-planet    { color: var(--type-planet);    background: rgba(242, 218, 159, 0.12); }
+.type-mod       { color: var(--type-mod);       background: rgba(45, 212, 191, 0.14); }
+.type-arcane    { color: var(--type-arcane);    background: rgba(232, 121, 249, 0.14); }
 
 /* Buttons */
 .wf-btn,
@@ -833,6 +835,8 @@ body.steel-path .btn-steel {
 .entity-chip.chip-component { border-color: rgba(251, 146, 60, 0.5); color: #ffedd5; }
 .entity-chip.chip-node      { border-color: rgba(244, 114, 182, 0.48); color: #ffd4eb; }
 .entity-chip.chip-planet    { border-color: rgba(242, 218, 159, 0.48); color: #fdf1cf; }
+.entity-chip.chip-mod       { border-color: rgba(45, 212, 191, 0.5); color: #ccfbf1; }
+.entity-chip.chip-arcane    { border-color: rgba(232, 121, 249, 0.5); color: #fae8ff; }
 
 .section-mini-search {
   padding: 6px 10px;
@@ -1399,7 +1403,9 @@ body { font-size: 15px; }
 .type-pill { font-size: 12px; padding: 3px 8px; }
 
 .wf-btn,
-.wf-icon-btn { font-size: 14px; padding: 9px 15px; }
+.wf-icon-btn { font-size: 14px; padding: 8px 13px; }
+.hud-center-cluster .wf-btn,
+.hud-center-cluster .wf-icon-btn { font-size: 13.5px; padding: 7px 11px; }
 
 .trail-label { font-size: 12px; }
 .trail-crumb { font-size: 13.5px; padding: 5px 11px; }
@@ -1415,7 +1421,7 @@ body { font-size: 15px; }
 /* Wider Inspector for Comfortable Larger Text */
 .inspector-panel { width: 472px; }
 body.inspector-open .hud-top-bar { right: 504px; }
-.graph-hud-top { top: 118px; right: 504px; }
+.graph-hud-top { top: 136px; right: 504px; }
 
 .inspector-kicker { font-size: 12px; }
 .inspector-title { font-size: 22px; }

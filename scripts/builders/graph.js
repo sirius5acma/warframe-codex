@@ -19,12 +19,16 @@ export function buildKnowledgeGraph({
   relicIndex,
   warframesIndex,
   weaponsIndex,
+  modsIndex = {},
+  arcanesIndex = {},
   i18n,
 }) {
   const entities = {};
   const itemsIndex = {};
   const adjMap = new Map();
   const enNormToItemRawId = new Map();
+  const enNormToModKey = new Map();
+  const enNormToArcaneKey = new Map();
 
   const registerEntity = (key, payload) => {
     if (!entities[key]) {
@@ -240,7 +244,46 @@ export function buildKnowledgeGraph({
     }
   }
 
-  // 8. Mission Node Drops <-> Relics & Items
+  // 7.5 Register Mods & Arcanes as first-class graph entities
+  const slotGroupLabel = {
+    warframe: '戰甲',
+    primary: '主武器',
+    secondary: '次要武器',
+    melee: '近戰武器',
+    operator: '指揮官',
+    amp: '增幅器',
+    other: '通用',
+  };
+
+  for (const mod of Object.values(modsIndex)) {
+    const mKey = `mod:${mod.id}`;
+    registerEntity(mKey, {
+      id: mKey,
+      type: 'mod',
+      rawId: mod.id,
+      nameTc: mod.nameTc,
+      nameEn: mod.nameEn,
+      sub: `${slotGroupLabel[mod.slotGroup] || '通用'} MOD`,
+    });
+    const normEn = i18n.normalizeKey(mod.nameEn);
+    if (normEn && !enNormToModKey.has(normEn)) enNormToModKey.set(normEn, mKey);
+  }
+
+  for (const arc of Object.values(arcanesIndex)) {
+    const aKey = `arcane:${arc.id}`;
+    registerEntity(aKey, {
+      id: aKey,
+      type: 'arcane',
+      rawId: arc.id,
+      nameTc: arc.nameTc,
+      nameEn: arc.nameEn,
+      sub: `${slotGroupLabel[arc.slotGroup] || '戰甲'} 賦能`,
+    });
+    const normEn = i18n.normalizeKey(arc.nameEn);
+    if (normEn && !enNormToArcaneKey.has(normEn)) enNormToArcaneKey.set(normEn, aKey);
+  }
+
+  // 8. Mission Node Drops <-> Relics, Mods, Arcanes & Items
   for (const node of Object.values(nodeIndex)) {
     if (!node.drops) continue;
     const nKey = `node:${node.id}`;
@@ -257,6 +300,22 @@ export function buildKnowledgeGraph({
           }
         } else {
           const normEn = i18n.normalizeKey(d.nameEn);
+          // Match official Mod or Arcane first so Mission Drops directly link to MOD/Arcane cards!
+          if (enNormToModKey.has(normEn)) {
+            const mKey = enNormToModKey.get(normEn);
+            d.targetType = 'mod';
+            d.targetId = entities[mKey].rawId;
+            addBidirectionalEdge(mKey, nKey, 'DROPS_AT', 'DROPS_ITEM', { chance: d.chance, rot });
+            continue;
+          }
+          if (enNormToArcaneKey.has(normEn)) {
+            const aKey = enNormToArcaneKey.get(normEn);
+            d.targetType = 'arcane';
+            d.targetId = entities[aKey].rawId;
+            addBidirectionalEdge(aKey, nKey, 'DROPS_AT', 'DROPS_ITEM', { chance: d.chance, rot });
+            continue;
+          }
+
           const unifiedRawId = enNormToItemRawId.get(normEn) || d.targetId;
           d.targetId = unifiedRawId;
           const itemKey = registerItem(unifiedRawId, {

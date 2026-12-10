@@ -1,8 +1,9 @@
 import { dataStore, ENTITY_TYPE_LABELS } from '../core/data-store.js';
+import { createModCardElement, createArcaneCardElement } from './mod-card.js';
 
 /**
- * Global Omnibox Search + Pure-ID Catalog Browse Drawer (Warframes / Weapons / Relics)
- * Every filter attribute uses strict IDs (all / prime / normal / primary / secondary / melee / zaw / lith / active / vaulted).
+ * Global Omnibox Search + Pure-ID Catalog Browse Drawer (Warframes / Weapons / Relics / Mods / Arcanes)
+ * Every filter attribute uses strict IDs (all / prime / normal / primary / secondary / melee / zaw / lith / active / vaulted / warframe / operator / amp).
  */
 export class CatalogAndOmniboxController {
   constructor({ onSelectEntity }) {
@@ -166,6 +167,39 @@ export class CatalogAndOmniboxController {
           { id: 'vaulted', label: '已入庫' },
         ],
       },
+      mods: {
+        kicker: 'MODS ARCHIVE // TC DYNAMIC CARDS',
+        title: 'MOD 卡片資料庫（全繁中動態卡面 · 點擊追蹤出處）',
+        primary: [
+          { id: 'all', label: '全部 MOD' },
+          { id: 'warframe', label: '戰甲' },
+          { id: 'primary', label: '主武器' },
+          { id: 'secondary', label: '次要武器' },
+          { id: 'melee', label: '近戰武器' },
+          { id: 'other', label: '同伴／其他' },
+        ],
+        secondary: [
+          { id: 'all', label: '所有稀有度' },
+          { id: 'legendary', label: 'Prime / 傳奇' },
+          { id: 'rare', label: '稀有（金）' },
+          { id: 'uncommon', label: '罕見（銀）' },
+          { id: 'common', label: '常見（銅）' },
+        ],
+      },
+      arcanes: {
+        kicker: 'ARCANES ARCHIVE',
+        title: '賦能圖鑑（點擊追蹤詳情與關聯星雲）',
+        primary: [
+          { id: 'all', label: '全部賦能' },
+          { id: 'warframe', label: '戰甲賦能' },
+          { id: 'primary', label: '主武器' },
+          { id: 'secondary', label: '次要武器' },
+          { id: 'melee', label: '近戰武器' },
+          { id: 'operator', label: '指揮官' },
+          { id: 'amp', label: '增幅器' },
+        ],
+        secondary: null,
+      },
     };
 
     const cfg = configs[catalogType];
@@ -211,19 +245,39 @@ export class CatalogAndOmniboxController {
       } else if (this.activeCatalog === 'relics') {
         if (this.primaryFilter !== 'all' && item.eraId !== this.primaryFilter) return false;
         if (this.secondaryFilter !== 'all' && item.statusId !== this.secondaryFilter) return false;
+      } else if (this.activeCatalog === 'mods') {
+        if (this.primaryFilter !== 'all' && item.slotGroup !== this.primaryFilter) return false;
+        if (this.secondaryFilter !== 'all' && item.rarityId !== this.secondaryFilter) return false;
+      } else if (this.activeCatalog === 'arcanes') {
+        if (this.primaryFilter !== 'all' && item.slotGroup !== this.primaryFilter) return false;
       }
 
       if (!q) return true;
       const baseMatch =
         (item.nameTc || '').toLowerCase().includes(q) ||
         (item.nameEn || '').toLowerCase().includes(q) ||
-        (item.typeTc || '').toLowerCase().includes(q);
+        (item.typeTc || '').toLowerCase().includes(q) ||
+        (item.compatName || '').toLowerCase().includes(q);
       if (baseMatch) return true;
+      if ((this.activeCatalog === 'mods' || this.activeCatalog === 'arcanes') && Array.isArray(item.statsMaxTc)) {
+        return item.statsMaxTc.join(' ').toLowerCase().includes(q);
+      }
       if (this.activeCatalog === 'relics' && Array.isArray(item.rewards)) {
         return item.rewards.some((r) => (r.nameTc || '').toLowerCase().includes(q) || (r.nameEn || '').toLowerCase().includes(q));
       }
       return false;
     });
+
+    if (this.activeCatalog === 'mods') {
+      const rarityRank = { legendary: 1, rare: 2, uncommon: 3, common: 4 };
+      filtered.sort((a, b) => {
+        const rr = (rarityRank[a.rarityId] || 5) - (rarityRank[b.rarityId] || 5);
+        if (rr !== 0) return rr;
+        return (a.nameTc || '').localeCompare(b.nameTc || '', 'zh-Hant');
+      });
+    } else if (this.activeCatalog === 'arcanes') {
+      filtered.sort((a, b) => (a.nameTc || '').localeCompare(b.nameTc || '', 'zh-Hant'));
+    }
 
     this.countEl.textContent = String(filtered.length);
     this.gridEl.innerHTML = '';
@@ -234,7 +288,33 @@ export class CatalogAndOmniboxController {
     }
 
     const frag = document.createDocumentFragment();
-    filtered.slice(0, 240).forEach((item) => {
+    const limit = this.activeCatalog === 'mods' ? 160 : 240;
+
+    filtered.slice(0, limit).forEach((item) => {
+      if (this.activeCatalog === 'mods') {
+        const modCard = createModCardElement(item, {
+          rank: item.maxRank,
+          onClick: () => {
+            this.closeCatalog();
+            this.onSelectEntity?.(`mod:${item.id}`);
+          },
+        });
+        frag.appendChild(modCard);
+        return;
+      }
+
+      if (this.activeCatalog === 'arcanes') {
+        const arcCard = createArcaneCardElement(item, {
+          rank: item.maxRank,
+          onClick: () => {
+            this.closeCatalog();
+            this.onSelectEntity?.(`arcane:${item.id}`);
+          },
+        });
+        frag.appendChild(arcCard);
+        return;
+      }
+
       const card = document.createElement('div');
       card.className = 'catalog-card';
 
@@ -277,10 +357,10 @@ export class CatalogAndOmniboxController {
       frag.appendChild(card);
     });
 
-    if (filtered.length > 240) {
+    if (filtered.length > limit) {
       const note = document.createElement('div');
-      note.style.cssText = 'grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:12px;padding:12px;';
-      note.textContent = `目前顯示前 240 筆，請輸入關鍵字進一步縮小範圍（共 ${filtered.length} 筆）`;
+      note.style.cssText = 'grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:13px;padding:12px;';
+      note.textContent = `目前顯示前 ${limit} 筆，請輸入關鍵字或套用分類篩選縮小範圍（共 ${filtered.length} 筆）`;
       frag.appendChild(note);
     }
 
