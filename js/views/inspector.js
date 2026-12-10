@@ -516,12 +516,17 @@ export class InspectorView {
     this.titleEl.textContent = wf.nameTc;
 
     const imgUrl = wf.imageName ? `https://cdn.warframestat.us/img/${wf.imageName}` : '';
+    const heroHtml = imgUrl
+      ? `<img class="detail-hero-img" src="${imgUrl}" alt="${wf.nameEn}" onerror="this.style.display='none'" />`
+      : wf.pendingStats
+      ? `<div class="prime-img-placeholder"><span class="prime-crest">✦</span><span>官方 Prime 圖片同步中</span></div>`
+      : '';
     const pendingHtml = wf.pendingStats
-      ? `<div class="pending-badge">★ 最新上架 Prime：遺物掉落與部件關聯已同步，官方詳細數值更新後將自動覆寫。</div>`
+      ? `<div class="pending-badge">★ 最新上架 Prime：遺物掉落與部件關聯已同步，官方圖片與完整數值將於上游更新後自動補齊。</div>`
       : '';
     this.bodyEl.innerHTML = `
       ${pendingHtml}
-      ${imgUrl ? `<img class="detail-hero-img" src="${imgUrl}" alt="${wf.nameEn}" onerror="this.style.display='none'" />` : ''}
+      ${heroHtml}
       <div class="detail-desc">${wf.descTc || '無描述資料。'}</div>
       <div class="stats-mini-grid">
         <div class="stat-tile"><div class="stat-tile-label">生命值</div><div class="stat-tile-val">${wf.stats.health}</div></div>
@@ -559,7 +564,7 @@ export class InspectorView {
     this.bodyEl.appendChild(abSec);
 
     this.footerEl.innerHTML = `
-      <span style="font-size:11px;color:var(--text-muted);">點擊星雲部件即可展開／收合配方與掉落遺物</span>
+      <span style="font-size:13px;color:var(--text-muted);">點擊星雲部件即可展開／確認收合子分支</span>
     `;
   }
 
@@ -568,18 +573,23 @@ export class InspectorView {
   // =========================================================================
   renderWeapon(entity, wpn) {
     if (!wpn) return;
-    this.emblemEl.innerHTML = `<span style="font-size:16px;">⚔</span>`;
+    this.emblemEl.innerHTML = `<span style="font-size:18px;">⚔</span>`;
     this.emblemEl.style.color = '#fbbf24';
     this.kickerEl.textContent = `${wpn.categoryTc} // ${wpn.typeTc} // 專精 ${wpn.mr} 段`;
     this.titleEl.textContent = wpn.nameTc;
 
     const imgUrl = wpn.imageName ? `https://cdn.warframestat.us/img/${wpn.imageName}` : '';
+    const heroHtml = imgUrl
+      ? `<img class="detail-hero-img" src="${imgUrl}" alt="${wpn.nameEn}" onerror="this.style.display='none'" />`
+      : wpn.pendingStats
+      ? `<div class="prime-img-placeholder"><span class="prime-crest">✦</span><span>官方 Prime 圖片同步中</span></div>`
+      : '';
     const pendingHtml = wpn.pendingStats
-      ? `<div class="pending-badge">★ 最新上架 Prime：遺物掉落與部件關聯已同步，完整面板數值待官方資料庫更新。</div>`
+      ? `<div class="pending-badge">★ 最新上架 Prime：遺物掉落與部件關聯已同步，官方圖片與完整面板數值待上游更新。</div>`
       : '';
     this.bodyEl.innerHTML = `
       ${pendingHtml}
-      ${imgUrl ? `<img class="detail-hero-img" src="${imgUrl}" alt="${wpn.nameEn}" onerror="this.style.display='none'" />` : ''}
+      ${heroHtml}
       <div class="detail-desc">${wpn.descTc || '無描述資料。'}</div>
       <div class="stats-mini-grid">
         <div class="stat-tile"><div class="stat-tile-label">暴擊機率</div><div class="stat-tile-val">${wpn.stats.critChance}%</div></div>

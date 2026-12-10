@@ -133,8 +133,8 @@ export function buildWeapons({ wfcdPrimary, wfcdSecondary, wfcdMelee, relicIndex
       isPrime: true,
       vaulted: false,
       pendingStats: true,
-      imageName: baseWpn?.imageName || null,
-      descTc: `【最新上架 Prime 武器】官方掉落表已收錄其遺物部件，完整面板數值待官方資料庫同步後自動更新。${baseWpn?.descTc ? `\n\n原型簡介：${baseWpn.descTc}` : ''}`,
+      imageName: null,
+      descTc: `【最新上架 Prime 武器】官方掉落表已收錄其遺物部件，官方 Prime 圖片與完整數值待上游資料庫同步後自動更新。${baseWpn?.descTc ? `\n\n原型簡介：${baseWpn.descTc}` : ''}`,
       stats: baseWpn?.stats || { critChance: 0, critMultiplier: 0, statusChance: 0, totalDamage: 0, fireRate: 0 },
       components: Array.from(group.parts.values()).map((r) => ({
         id: r.itemId,

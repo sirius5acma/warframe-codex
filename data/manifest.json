@@ -1,7 +1,8 @@
 {
-  "version": "e847a0f2e534",
-  "sourceHash": "e847a0f2e534b5bc85a386b359856b54",
-  "generatedAt": "2026-12-10T21:34:47.833Z",
+  "version": "425b571d446a",
+  "sourceHash": "425b571d446ae0608fba2b918017adc3",
+  "generatedAt": "2026-12-10T21:52:04.050Z",
+  "latestChangelogId": "official-2026-12-kullervo-prime",
   "stats": {
     "planets": 29,
     "nodes": 341,

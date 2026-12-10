@@ -131,6 +131,7 @@ class CodexDataStore {
       weapons: 'weaponsIndex.json',
       relics: 'relicIndex.json',
       items: 'itemsIndex.json',
+      changelog: 'changelog.json',
     };
     const fileName = fileMap[name];
     if (!fileName) throw new Error(`Unknown catalog: ${name}`);

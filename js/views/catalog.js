@@ -245,13 +245,17 @@ export class CatalogAndOmniboxController {
 
       if (this.activeCatalog === 'warframes') {
         entityKey = `wf:${item.id}`;
-        if (item.imageName) imgHtml = `<img src="https://cdn.warframestat.us/img/${item.imageName}" loading="lazy" alt="${item.nameEn}" onerror="this.style.display='none'" />`;
-        metaText = item.variantId === 'prime' ? `Prime · MR ${item.mr}` : `MR ${item.mr}`;
+        imgHtml = item.imageName
+          ? `<img src="https://cdn.warframestat.us/img/${item.imageName}" loading="lazy" alt="${item.nameEn}" onerror="this.style.display='none'" />`
+          : `<div class="catalog-prime-placeholder"><span>✦</span><small>圖片同步中</small></div>`;
+        metaText = item.pendingStats ? '★ 新上架 Prime' : item.variantId === 'prime' ? `Prime · MR ${item.mr}` : `MR ${item.mr}`;
       } else if (this.activeCatalog === 'weapons') {
         entityKey = `wpn:${item.id}`;
-        if (item.imageName) imgHtml = `<img src="https://cdn.warframestat.us/img/${item.imageName}" loading="lazy" alt="${item.nameEn}" onerror="this.style.display='none'" />`;
+        imgHtml = item.imageName
+          ? `<img src="https://cdn.warframestat.us/img/${item.imageName}" loading="lazy" alt="${item.nameEn}" onerror="this.style.display='none'" />`
+          : `<div class="catalog-prime-placeholder"><span>✦</span><small>圖片同步中</small></div>`;
         subText = `${item.categoryTc} · ${item.typeTc}`;
-        metaText = `專精 ${item.mr} 段`;
+        metaText = item.pendingStats ? '★ 新上架 Prime' : `專精 ${item.mr} 段`;
       } else if (this.activeCatalog === 'relics') {
         entityKey = `relic:${item.id}`;
         imgHtml = `<img src="./assets/images/relics/${item.eraId}.png" loading="lazy" alt="${item.eraEn}" onerror="this.style.display='none'" />`;

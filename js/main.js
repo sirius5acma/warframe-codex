@@ -209,7 +209,9 @@ function bindTopBarAndModals() {
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (modalBackdrop.classList.contains('open')) closeModal();
+      if (document.getElementById('collapse-modal-backdrop').classList.contains('open')) closeCollapseConfirmModal();
+      else if (document.getElementById('changelog-backdrop').classList.contains('open')) closeChangelogModal();
+      else if (modalBackdrop.classList.contains('open')) closeModal();
       else if (catalog.isCatalogOpen()) catalog.closeCatalog();
       else if (inspector.isOpen() && appMode === 'starchart') {
         inspector.close();
@@ -232,6 +234,124 @@ function handleInitialDeepLink() {
   }
 }
 
+const CHANGELOG_SEEN_KEY = 'warframe_codex_last_changelog_id';
+let pendingCollapseKey = null;
+
+function openCollapseConfirmModal(entityKey, descendants) {
+  const entity = dataStore.getEntity(entityKey);
+  if (!entity) return;
+  pendingCollapseKey = entityKey;
+
+  const backdrop = document.getElementById('collapse-modal-backdrop');
+  document.getElementById('collapse-modal-title').textContent = `確認收起「${entity.nameTc}」？`;
+  document.getElementById('collapse-modal-desc').textContent =
+    `收起此節點後，以下 ${descendants.length} 個從它延伸出去的子節點將一併從星雲中收合：`;
+
+  const listEl = document.getElementById('collapse-preview-list');
+  listEl.innerHTML = '';
+  descendants.forEach((node) => {
+    const tag = document.createElement('span');
+    tag.className = `entity-chip chip-${node.type}`;
+    tag.style.cursor = 'default';
+    tag.textContent = node.nameTc;
+    listEl.appendChild(tag);
+  });
+
+  backdrop.classList.add('open');
+  backdrop.setAttribute('aria-hidden', 'false');
+}
+
+function closeCollapseConfirmModal() {
+  pendingCollapseKey = null;
+  const backdrop = document.getElementById('collapse-modal-backdrop');
+  backdrop.classList.remove('open');
+  backdrop.setAttribute('aria-hidden', 'true');
+}
+
+async function openChangelogModal() {
+  const backdrop = document.getElementById('changelog-backdrop');
+  const listEl = document.getElementById('changelog-list');
+  backdrop.classList.add('open');
+  backdrop.setAttribute('aria-hidden', 'false');
+  listEl.innerHTML = `<div style="padding:24px;text-align:center;color:var(--wf-cyan);">載入更新日誌中...</div>`;
+
+  const entries = await dataStore.loadCatalog('changelog');
+  if (entries?.[0]?.id) {
+    try {
+      localStorage.setItem(CHANGELOG_SEEN_KEY, entries[0].id);
+    } catch { /* ignore */ }
+    document.getElementById('changelog-dot')?.classList.add('hidden');
+  }
+
+  let activeCat = 'all';
+  const renderList = () => {
+    const filtered = activeCat === 'all' ? entries : entries.filter((e) => e.category === activeCat);
+    listEl.innerHTML = '';
+    if (!filtered || filtered.length === 0) {
+      listEl.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);">目前無此分類的更新紀錄。</div>`;
+      return;
+    }
+    filtered.forEach((entry) => {
+      const card = document.createElement('article');
+      card.className = `changelog-entry cat-${entry.category || 'site'}`;
+      const badgeLabel = entry.category === 'official' ? '官方遊戲同步' : '網站功能更新';
+      card.innerHTML = `
+        <div class="changelog-entry-head">
+          <span class="changelog-cat-badge badge-${entry.category || 'site'}">${badgeLabel}</span>
+          <span class="changelog-date">${entry.date || ''}</span>
+        </div>
+        <h3 class="changelog-entry-title">${entry.title}</h3>
+        ${entry.summary ? `<p class="changelog-entry-summary">${entry.summary}</p>` : ''}
+        ${
+          Array.isArray(entry.items) && entry.items.length
+            ? `<ul class="changelog-items">${entry.items.map((it) => `<li>${it}</li>`).join('')}</ul>`
+            : ''
+        }
+      `;
+      listEl.appendChild(card);
+    });
+  };
+
+  const filterTabs = document.querySelectorAll('#changelog-filters .filter-tab');
+  filterTabs.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.cat === 'all');
+    btn.onclick = () => {
+      activeCat = btn.dataset.cat;
+      filterTabs.forEach((b) => b.classList.toggle('active', b === btn));
+      renderList();
+    };
+  });
+
+  renderList();
+}
+
+function closeChangelogModal() {
+  const backdrop = document.getElementById('changelog-backdrop');
+  backdrop.classList.remove('open');
+  backdrop.setAttribute('aria-hidden', 'true');
+}
+
+function bindCollapseAndChangelogModals() {
+  document.getElementById('btn-close-collapse-modal').addEventListener('click', closeCollapseConfirmModal);
+  document.getElementById('btn-cancel-collapse').addEventListener('click', closeCollapseConfirmModal);
+  document.getElementById('collapse-modal-backdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'collapse-modal-backdrop') closeCollapseConfirmModal();
+  });
+  document.getElementById('btn-confirm-collapse').addEventListener('click', () => {
+    if (!pendingCollapseKey) return;
+    const key = pendingCollapseKey;
+    closeCollapseConfirmModal();
+    const count = linkGraph.confirmCollapse(key);
+    showToast(`已收起 ${count} 個子節點`);
+  });
+
+  document.getElementById('btn-open-changelog').addEventListener('click', openChangelogModal);
+  document.getElementById('btn-close-changelog').addEventListener('click', closeChangelogModal);
+  document.getElementById('changelog-backdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'changelog-backdrop') closeChangelogModal();
+  });
+}
+
 async function bootstrap() {
   const bootOverlay = document.getElementById('boot-overlay');
   const bootText = document.getElementById('boot-text');
@@ -243,8 +363,18 @@ async function bootstrap() {
       `${s.planets || 0} 星域 · ${s.nodes || 0} 節點 · ${s.entities || 0} 物件 · ${s.directedEdges || 0} 條關聯線`;
     document.getElementById('data-version-badge').textContent = `純 ID 圖譜 v${manifest.version.slice(0, 7)}`;
 
+    // Highlight unread Changelog dot when a new official/site update is published
+    try {
+      const seenId = localStorage.getItem(CHANGELOG_SEEN_KEY);
+      if (manifest.latestChangelogId && seenId !== manifest.latestChangelogId) {
+        document.getElementById('changelog-dot')?.classList.remove('hidden');
+      }
+    } catch { /* ignore */ }
+
     const isUiBlocking = () =>
       document.getElementById('add-modal-backdrop').classList.contains('open') ||
+      document.getElementById('collapse-modal-backdrop').classList.contains('open') ||
+      document.getElementById('changelog-backdrop').classList.contains('open') ||
       (catalog && catalog.isCatalogOpen());
 
     starChart = new StarChart3DView({
@@ -268,6 +398,9 @@ async function bootstrap() {
       onFocusEntity: (entityKey) => {
         inspector.showEntity(entityKey);
         history.replaceState(null, '', `#entity=${encodeURIComponent(entityKey)}`);
+      },
+      onRequestCollapse: (entityKey, descendants) => {
+        openCollapseConfirmModal(entityKey, descendants);
       },
       onAutoPrune: () => {
         showToast('節點數達流暢上限，已自動收合較早的舊分支');
@@ -315,6 +448,7 @@ async function bootstrap() {
     });
 
     bindTopBarAndModals();
+    bindCollapseAndChangelogModals();
     applySteelPathVisuals();
     handleInitialDeepLink();
 

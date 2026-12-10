@@ -112,6 +112,10 @@
       <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="warframes">戰甲圖鑑</button>
       <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="weapons">軍械庫</button>
       <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="relics">虛空遺物</button>
+      <button id="btn-open-changelog" class="wf-icon-btn" type="button" title="檢視官方同步與網站更新日誌">
+        <span>更新日誌</span>
+        <span id="changelog-dot" class="unread-dot hidden" aria-hidden="true"></span>
+      </button>
     </div>
 
     <div class="hud-right-cluster" id="hud-top-right">
@@ -230,6 +234,44 @@
           <button id="btn-submit-add" class="wf-btn btn-gold" type="submit">部署 3D 標記</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Collapse Branch Confirmation Modal -->
+  <div id="collapse-modal-backdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="wf-modal collapse-modal" role="dialog" aria-modal="true" aria-labelledby="collapse-modal-title">
+      <div class="modal-header">
+        <div>
+          <div class="brand-kicker">LINK GRAPH // CONFIRM COLLAPSE</div>
+          <h2 id="collapse-modal-title" class="modal-title">確認收起此節點分支？</h2>
+        </div>
+        <button id="btn-close-collapse-modal" class="close-btn" type="button" aria-label="取消">✕</button>
+      </div>
+      <p id="collapse-modal-desc" class="collapse-modal-desc"></p>
+      <div id="collapse-preview-list" class="collapse-preview-list"></div>
+      <div class="modal-actions">
+        <button id="btn-cancel-collapse" class="wf-btn btn-ghost" type="button">取消</button>
+        <button id="btn-confirm-collapse" class="wf-btn btn-gold" type="button">確定收起</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Changelog Modal -->
+  <div id="changelog-backdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="wf-modal changelog-modal" role="dialog" aria-modal="true" aria-labelledby="changelog-modal-title">
+      <div class="modal-header">
+        <div>
+          <div class="brand-kicker">CODEX TRANSMISSIONS // CHANGELOG</div>
+          <h2 id="changelog-modal-title" class="modal-title">更新日誌與官方同步紀錄</h2>
+        </div>
+        <button id="btn-close-changelog" class="close-btn" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="filter-tabs" id="changelog-filters">
+        <button type="button" class="filter-tab active" data-cat="all">全部紀錄</button>
+        <button type="button" class="filter-tab" data-cat="official">官方遊戲同步</button>
+        <button type="button" class="filter-tab" data-cat="site">網站功能更新</button>
+      </div>
+      <div id="changelog-list" class="changelog-list"></div>
     </div>
   </div>
 
