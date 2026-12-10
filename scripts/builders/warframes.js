@@ -1,9 +1,11 @@
 /**
  * Pure-ID Warframes & Crafting Recipes Builder
- * Uses ExportWarframes.json + dict.tc.json (official IDs) merged with WFCD Warframes.json stats/images.
+ * - Uses ExportWarframes + ExportRecipes + dict.tc.json (100% Pure-ID naming, never overwrites cross-frame parts like Chroma -> VoltHelmet!)
+ * - Auto-synthesizes brand-new Prime Warframes detected in official Relic drop tables (e.g. Kullervo Prime)
+ *   until WFCD/PublicExport publishes their full stats, so they immediately appear in the Catalog & Link Graph!
  */
 
-export function buildWarframes({ wfcdWarframes, exportWarframes, exportRecipes, i18n }) {
+export function buildWarframes({ wfcdWarframes, exportWarframes, exportRecipes, relicIndex, i18n }) {
   const recipesObj = exportRecipes?.ExportRecipes || exportRecipes || {};
   const recipeByResult = new Map();
   for (const [recipeUid, recipe] of Object.entries(recipesObj)) {
@@ -13,6 +15,8 @@ export function buildWarframes({ wfcdWarframes, exportWarframes, exportRecipes, 
   }
 
   const warframesIndex = {};
+  const existingNamesNorm = new Set();
+  const baseByNorm = new Map();
 
   for (const wf of wfcdWarframes || []) {
     if (!wf?.uniqueName || wf.productCategory !== 'Suits') continue;
@@ -51,25 +55,9 @@ export function buildWarframes({ wfcdWarframes, exportWarframes, exportRecipes, 
       const depUid = dep.uniqueName;
       if (!depUid || depUid === wf.uniqueName) continue;
 
+      // Resolve STRICTLY by the component's own uniqueName (via ExportCatalog + ExportRecipes owner map)
       const depRes = i18n.resolveUniqueName(depUid, dep.name || '');
-      const isBlueprint = /Blueprint$/i.test(depUid);
       const isPart = /Component$|Chassis|Systems|Helmet|Neuroptics|Blueprint$/i.test(depUid);
-
-      let compNameEn = depRes.nameEn;
-      let compNameTc = depRes.nameTc;
-      if (isBlueprint && !compNameEn.toLowerCase().includes(wf.name.toLowerCase())) {
-        compNameEn = `${wf.name} Blueprint`;
-        compNameTc = `${resolved.nameTc} 藍圖`;
-      } else if (/Helmet|Neuroptics/i.test(depUid) && !compNameEn.toLowerCase().includes(wf.name.toLowerCase())) {
-        compNameEn = `${wf.name} Neuroptics`;
-        compNameTc = `${resolved.nameTc} 頭部神經光元`;
-      } else if (/Chassis/i.test(depUid) && !compNameEn.toLowerCase().includes(wf.name.toLowerCase())) {
-        compNameEn = `${wf.name} Chassis`;
-        compNameTc = `${resolved.nameTc} 機體`;
-      } else if (/Systems/i.test(depUid) && !compNameEn.toLowerCase().includes(wf.name.toLowerCase())) {
-        compNameEn = `${wf.name} Systems`;
-        compNameTc = `${resolved.nameTc} 系統`;
-      }
 
       const subRecipe = recipeByResult.get(depUid);
       const ingredients = [];
@@ -89,14 +77,14 @@ export function buildWarframes({ wfcdWarframes, exportWarframes, exportRecipes, 
       components.push({
         id: depUid,
         kind: isPart ? 'component' : 'resource',
-        nameTc: compNameTc,
-        nameEn: compNameEn,
+        nameTc: depRes.nameTc,
+        nameEn: depRes.nameEn,
         count: Number(dep.itemCount || 1),
         ingredients,
       });
     }
 
-    warframesIndex[wf.uniqueName] = {
+    const record = {
       id: wf.uniqueName,
       nameTc: resolved.nameTc,
       nameEn: wf.name || resolved.nameEn,
@@ -123,12 +111,78 @@ export function buildWarframes({ wfcdWarframes, exportWarframes, exportRecipes, 
       abilities,
       components,
     };
+
+    warframesIndex[wf.uniqueName] = record;
+    const normName = i18n.normalizeKey(record.nameEn);
+    existingNamesNorm.add(normName);
+    if (variantId === 'normal') baseByNorm.set(normName, record);
+  }
+
+  // =========================================================================
+  // Auto-detect newest Prime Warframes present in official Relic drop tables
+  // (e.g. Kullervo Prime) that WFCD/PublicExport hasn't synced stats for yet.
+  // =========================================================================
+  const pendingPrimeParts = new Map(); // normParentEn -> { nameEn, parts: Map<itemId, reward> }
+  for (const relic of Object.values(relicIndex || {})) {
+    for (const r of relic.rewards || []) {
+      const m = (r.nameEn || '').match(/^(.+?\s+Prime)\s+(Blueprint|Neuroptics Blueprint|Chassis Blueprint|Systems Blueprint)$/i);
+      if (!m) continue;
+      const parentEn = m[1].trim();
+      const parentNorm = i18n.normalizeKey(parentEn);
+      if (existingNamesNorm.has(parentNorm)) continue;
+
+      if (!pendingPrimeParts.has(parentNorm)) {
+        pendingPrimeParts.set(parentNorm, { nameEn: parentEn, parts: new Map() });
+      }
+      pendingPrimeParts.get(parentNorm).parts.set(r.itemId, r);
+    }
+  }
+
+  let autoAddedPending = 0;
+  for (const [parentNorm, group] of pendingPrimeParts.entries()) {
+    // Only synthesize as Warframe if it has Neuroptics or Chassis (excludes Archwings like Odonata Prime)
+    const partNames = Array.from(group.parts.values()).map((p) => p.nameEn.toLowerCase());
+    const hasWfPart = partNames.some((n) => n.includes('neuroptics') || n.includes('chassis'));
+    if (!hasWfPart) continue;
+
+    const baseEn = group.nameEn.replace(/\s+prime$/i, '').trim();
+    const baseWf = baseByNorm.get(i18n.normalizeKey(baseEn)) || null;
+    const pendingId = `pending:wf:${parentNorm.replace(/\s+/g, '_')}`;
+    const nameTc = i18n.resolveBaseOrPrimeName(group.nameEn) || group.nameEn;
+
+    warframesIndex[pendingId] = {
+      id: pendingId,
+      nameTc,
+      nameEn: group.nameEn,
+      variantId: 'prime',
+      mr: baseWf?.mr || 0,
+      vaulted: false,
+      pendingStats: true,
+      imageName: baseWf?.imageName || null,
+      descTc: `【最新上架 Prime 戰甲】官方掉落表已收錄其遺物部件，詳細數值與技能將待官方資料庫同步後自動更新。${baseWf?.descTc ? `\n\n原型簡介：${baseWf.descTc}` : ''}`,
+      passiveTc: baseWf?.passiveTc || '',
+      stats: baseWf?.stats || { health: 0, shield: 0, armor: 0, power: 0, sprintSpeed: 1 },
+      aura: baseWf?.aura || null,
+      polarities: baseWf?.polarities || [],
+      build: { timeSec: 259200, credits: 25000, rushPlat: 50 },
+      abilities: baseWf?.abilities || [],
+      components: Array.from(group.parts.values()).map((r) => ({
+        id: r.itemId,
+        kind: 'component',
+        nameTc: r.nameTc,
+        nameEn: r.nameEn,
+        count: 1,
+        ingredients: [],
+      })),
+    };
+    autoAddedPending++;
   }
 
   return {
     warframesIndex,
     stats: {
       warframes: Object.keys(warframesIndex).length,
+      pendingWarframesAdded: autoAddedPending,
     },
   };
 }

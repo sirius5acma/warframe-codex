@@ -1,21 +1,14 @@
 /**
  * Unified Pure-ID Bidirectional Knowledge Graph Builder
  *
- * Entity Key Prefixes (guarantees global uniqueness across all entity types):
- *   planet:<planetId>
- *   node:<nodeId>
- *   wf:<uniqueName>
- *   wpn:<uniqueName>
- *   relic:<relicId>
- *   item:<uniqueName or drop:slug>
- *
- * Edge Types (bidirectional):
- *   CRAFTED_FROM  <-> USED_IN        (wf/wpn <-> item/component/resource)
- *   DROPS_FROM    <-> DROPS_ITEM     (item <-> relic, item <-> node)
- *   DROPS_AT      <-> DROPS_RELIC    (relic <-> node)
- *   LOCATED_IN    <-> HAS_NODE       (node <-> planet)
- *   RESOURCE_IN   <-> HAS_RESOURCE   (item(resource) <-> planet)
- *   JUNCTION_TO   <-> JUNCTION_TO    (planet <-> planet)
+ * Distinct Entity Types (cleanly separates resource vs component!):
+ *   planet    (planet:<planetId>)
+ *   node      (node:<nodeId>)
+ *   warframe  (wf:<uniqueName>)
+ *   weapon    (wpn:<uniqueName>)
+ *   relic     (relic:<relicId>)
+ *   resource  (item:<uniqueName>)   — Emerald Green (#10b981)
+ *   component (item:<uniqueName>)   — Bright Orange (#fb923c)
  */
 
 export function buildKnowledgeGraph({
@@ -28,11 +21,9 @@ export function buildKnowledgeGraph({
   weaponsIndex,
   i18n,
 }) {
-  const entities = {}; // entityKey -> { id, type, rawId, nameTc, nameEn, sub }
-  const itemsIndex = {}; // rawItemId -> { id, kind, nameTc, nameEn, descTc, rarity }
-  const adjMap = new Map(); // entityKey -> Map<targetKey::rel, { target, rel, meta }>
-
-  // Canonical lookup to unify component/item uniqueNames with English relic/mission drop strings
+  const entities = {};
+  const itemsIndex = {};
+  const adjMap = new Map();
   const enNormToItemRawId = new Map();
 
   const registerEntity = (key, payload) => {
@@ -41,12 +32,19 @@ export function buildKnowledgeGraph({
     }
   };
 
-  const registerItem = (rawId, { kind = 'item', nameTc, nameEn, descTc = '', rarity = '' }) => {
+  const registerItem = (rawId, { kind = 'component', nameTc, nameEn, descTc = '', rarity = '' }) => {
     if (!rawId) return null;
+    const isResource =
+      kind === 'resource' ||
+      Boolean(discoveredResources[rawId]) ||
+      (/\/Items\/MiscItems\/|\/Items\/Research\/|\/Items\/RailjackMiscItems\/|\/Items\/Plants\/|\/Items\/Fish\//i.test(rawId) &&
+        !/Blueprint$/i.test(rawId));
+    const entityType = isResource ? 'resource' : 'component';
+
     if (!itemsIndex[rawId]) {
       itemsIndex[rawId] = {
         id: rawId,
-        kind,
+        kind: entityType,
         nameTc: nameTc || nameEn || rawId,
         nameEn: nameEn || rawId,
         descTc,
@@ -54,18 +52,24 @@ export function buildKnowledgeGraph({
       };
     } else {
       if (descTc && !itemsIndex[rawId].descTc) itemsIndex[rawId].descTc = descTc;
-      if (kind === 'resource') itemsIndex[rawId].kind = 'resource';
+      if (entityType === 'resource') itemsIndex[rawId].kind = 'resource';
     }
 
     const key = `item:${rawId}`;
-    registerEntity(key, {
-      id: key,
-      type: 'item',
-      rawId,
-      nameTc: itemsIndex[rawId].nameTc,
-      nameEn: itemsIndex[rawId].nameEn,
-      sub: kind === 'resource' ? '資源材料' : kind === 'component' ? '裝備部件' : '掉落物品',
-    });
+    const finalType = itemsIndex[rawId].kind;
+    if (!entities[key]) {
+      registerEntity(key, {
+        id: key,
+        type: finalType,
+        rawId,
+        nameTc: itemsIndex[rawId].nameTc,
+        nameEn: itemsIndex[rawId].nameEn,
+        sub: finalType === 'resource' ? '資源材料' : '裝備部件／藍圖',
+      });
+    } else if (finalType === 'resource' && entities[key].type !== 'resource') {
+      entities[key].type = 'resource';
+      entities[key].sub = '資源材料';
+    }
 
     const normEn = i18n.normalizeKey(nameEn);
     if (normEn && !enNormToItemRawId.has(normEn)) {
@@ -97,11 +101,10 @@ export function buildKnowledgeGraph({
     push(dstKey, srcKey, relBackward);
   };
 
-  // 1. Register Planets
+  // 1. Planets
   for (const planet of Object.values(planetIndex)) {
-    const pKey = `planet:${planet.id}`;
-    registerEntity(pKey, {
-      id: pKey,
+    registerEntity(`planet:${planet.id}`, {
+      id: `planet:${planet.id}`,
       type: 'planet',
       rawId: planet.id,
       nameTc: planet.nameTc,
@@ -110,12 +113,12 @@ export function buildKnowledgeGraph({
     });
   }
 
-  // 2. Register Planet Junctions
+  // 2. Planet Junctions
   for (const [a, b] of junctionLinks) {
     addBidirectionalEdge(`planet:${a}`, `planet:${b}`, 'JUNCTION_TO', 'JUNCTION_TO');
   }
 
-  // 3. Register Discovered Planet Resources & link to Planets
+  // 3. Discovered Planet Resources & link to Planets
   for (const res of Object.values(discoveredResources)) {
     registerItem(res.id, {
       kind: 'resource',
@@ -132,7 +135,7 @@ export function buildKnowledgeGraph({
     }
   }
 
-  // 4. Register Mission Nodes & link to Planets
+  // 4. Mission Nodes & link to Planets
   for (const node of Object.values(nodeIndex)) {
     const nKey = `node:${node.id}`;
     const planet = planetIndex[node.planetId];
@@ -147,7 +150,7 @@ export function buildKnowledgeGraph({
     addBidirectionalEdge(nKey, `planet:${node.planetId}`, 'LOCATED_IN', 'HAS_NODE');
   }
 
-  // 5. Register Warframes + Components + Sub-ingredients
+  // 5. Warframes + Components + Sub-ingredients
   for (const wf of Object.values(warframesIndex)) {
     const wfKey = `wf:${wf.id}`;
     registerEntity(wfKey, {
@@ -156,14 +159,17 @@ export function buildKnowledgeGraph({
       rawId: wf.id,
       nameTc: wf.nameTc,
       nameEn: wf.nameEn,
-      sub: wf.variantId === 'prime' ? 'Prime 戰甲' : '戰甲',
+      sub: wf.pendingStats ? '新上架 Prime 戰甲' : wf.variantId === 'prime' ? 'Prime 戰甲' : '戰甲',
     });
 
     for (const comp of wf.components || []) {
+      const compRes = discoveredResources[comp.id];
       const compKey = registerItem(comp.id, {
         kind: comp.kind,
         nameTc: comp.nameTc,
         nameEn: comp.nameEn,
+        descTc: compRes?.descTc || '',
+        rarity: compRes?.rarity || '',
       });
       addBidirectionalEdge(wfKey, compKey, 'CRAFTED_FROM', 'USED_IN', { count: comp.count });
 
@@ -181,7 +187,7 @@ export function buildKnowledgeGraph({
     }
   }
 
-  // 6. Register Weapons + Components
+  // 6. Weapons + Components
   for (const wpn of Object.values(weaponsIndex)) {
     const wpnKey = `wpn:${wpn.id}`;
     registerEntity(wpnKey, {
@@ -206,7 +212,7 @@ export function buildKnowledgeGraph({
     }
   }
 
-  // 7. Register Relics & link Relic <-> Reward Items (resolving against Warframe/Weapon components!)
+  // 7. Relics & link Relic <-> Reward Items
   for (const relic of Object.values(relicIndex)) {
     const rKey = `relic:${relic.id}`;
     registerEntity(rKey, {
@@ -221,7 +227,6 @@ export function buildKnowledgeGraph({
     for (const drop of relic.rewards || []) {
       const normEn = i18n.normalizeKey(drop.nameEn);
       const matchedRawId = enNormToItemRawId.get(normEn) || drop.itemId;
-      // Update relic reward itemId to unified canonical ID so UI links directly!
       drop.itemId = matchedRawId;
 
       const itemKey = registerItem(matchedRawId, {
@@ -235,7 +240,7 @@ export function buildKnowledgeGraph({
     }
   }
 
-  // 8. Link Mission Node Drops <-> Relics & Items
+  // 8. Mission Node Drops <-> Relics & Items
   for (const node of Object.values(nodeIndex)) {
     if (!node.drops) continue;
     const nKey = `node:${node.id}`;
@@ -255,7 +260,7 @@ export function buildKnowledgeGraph({
           const unifiedRawId = enNormToItemRawId.get(normEn) || d.targetId;
           d.targetId = unifiedRawId;
           const itemKey = registerItem(unifiedRawId, {
-            kind: itemsIndex[unifiedRawId]?.kind || 'item',
+            kind: itemsIndex[unifiedRawId]?.kind || 'component',
             nameTc: d.nameTc,
             nameEn: d.nameEn,
           });
@@ -275,7 +280,6 @@ export function buildKnowledgeGraph({
     }
   }
 
-  // Serialize adjacency lists cleanly
   const adj = {};
   let edgeCount = 0;
   for (const [fromKey, map] of adjMap.entries()) {
@@ -283,7 +287,6 @@ export function buildKnowledgeGraph({
     edgeCount += adj[fromKey].length;
   }
 
-  // Build lightweight searchIndex for instant Omnibox search
   const searchIndex = Object.values(entities).map((e) => ({
     id: e.id,
     type: e.type,

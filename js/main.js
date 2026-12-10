@@ -106,6 +106,10 @@ function bindTopBarAndModals() {
   document.getElementById('btn-mode-graph').addEventListener('click', () => setMode('graph', { autoDefault: true }));
   document.getElementById('btn-graph-to-3d').addEventListener('click', () => setMode('starchart'));
   document.getElementById('btn-graph-recenter').addEventListener('click', () => linkGraph.recenter());
+  document.getElementById('btn-graph-collapse').addEventListener('click', () => {
+    linkGraph.collapseAll();
+    showToast('已收合所有延伸分支，僅保留當前中心');
+  });
 
   // Region layer toggle (Origin System <-> Railjack Proxima)
   document.getElementById('btn-region-layer').addEventListener('click', () => {
@@ -264,6 +268,9 @@ async function bootstrap() {
       onFocusEntity: (entityKey) => {
         inspector.showEntity(entityKey);
         history.replaceState(null, '', `#entity=${encodeURIComponent(entityKey)}`);
+      },
+      onAutoPrune: () => {
+        showToast('節點數達流暢上限，已自動收合較早的舊分支');
       },
     });
 

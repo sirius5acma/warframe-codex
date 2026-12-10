@@ -79,6 +79,7 @@ async function main() {
     exportResources: fetched.exportResources.data,
     exportWarframes: fetched.exportWarframes.data,
     exportWeapons: fetched.exportWeapons.data,
+    exportRecipes: fetched.exportRecipes.data,
     overrides,
   });
 
@@ -102,6 +103,7 @@ async function main() {
     wfcdWarframes: fetched.wfcdWarframes.data,
     exportWarframes: fetched.exportWarframes.data,
     exportRecipes: fetched.exportRecipes.data,
+    relicIndex: relicsRes.relicIndex,
     i18n,
   });
 
@@ -109,6 +111,7 @@ async function main() {
     wfcdPrimary: fetched.wfcdPrimary.data,
     wfcdSecondary: fetched.wfcdSecondary.data,
     wfcdMelee: fetched.wfcdMelee.data,
+    relicIndex: relicsRes.relicIndex,
     i18n,
   });
 

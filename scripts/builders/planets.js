@@ -11,6 +11,7 @@ const JUNK_ITEM_KEYWORDS = [
   'Credit Cache',
   'Endo',
   'Void Traces',
+  'Return:',
 ];
 
 function classifyNodeCategory(region, missionTypeId, isPeaceful) {

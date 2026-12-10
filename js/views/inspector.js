@@ -95,6 +95,8 @@ export class InspectorView {
       case 'relic':
         this.renderRelic(entity, detail);
         break;
+      case 'resource':
+      case 'component':
       case 'item':
         this.renderItem(entity, detail);
         break;
@@ -124,31 +126,119 @@ export class InspectorView {
       byRel.get(edge.rel).push(edge);
     }
 
+    const typeRank = { warframe: 1, weapon: 2, relic: 3, component: 4, resource: 5, node: 6, planet: 7 };
     const frag = document.createDocumentFragment();
-    for (const [rel, list] of byRel.entries()) {
+
+    for (const [rel, rawList] of byRel.entries()) {
+      const list = [...rawList].sort((a, b) => {
+        const tr = (typeRank[a.entity.type] || 9) - (typeRank[b.entity.type] || 9);
+        if (tr !== 0) return tr;
+        return (a.entity.nameTc || '').localeCompare(b.entity.nameTc || '', 'zh-Hant');
+      });
+
       const sec = document.createElement('section');
       sec.className = 'section-block';
       const label = EDGE_REL_LABELS[rel] || rel;
-      sec.innerHTML = `<div class="section-label"><span>${label}</span><span class="count-pill">${list.length}</span></div>`;
+
+      const header = document.createElement('div');
+      header.className = 'section-label';
+      const countPill = document.createElement('span');
+      countPill.className = 'count-pill';
+      countPill.textContent = String(list.length);
+      header.innerHTML = `<span>${label}</span>`;
+      header.appendChild(countPill);
+      sec.appendChild(header);
+
+      let searchQuery = '';
+      let visibleLimit = 24;
+
+      if (list.length > 12) {
+        const searchInput = document.createElement('input');
+        searchInput.type = 'text';
+        searchInput.className = 'section-mini-search';
+        searchInput.placeholder = `在 ${list.length} 項中搜尋關鍵字 (支援中英文)...`;
+        searchInput.autocomplete = 'off';
+        searchInput.addEventListener('input', () => {
+          searchQuery = searchInput.value.trim().toLowerCase();
+          visibleLimit = 24;
+          renderChips();
+        });
+        sec.appendChild(searchInput);
+      }
 
       const chipWrap = document.createElement('div');
       chipWrap.className = 'chip-list';
-      list.slice(0, 36).forEach((edge) => {
-        const metaStr = edge.meta?.count
-          ? `×${edge.meta.count}`
-          : edge.meta?.chance
-          ? `${edge.meta.chance}%${edge.meta.rot ? ` (${edge.meta.rot})` : ''}`
-          : '';
-        const chip = this._makeChip(edge.target, metaStr);
-        if (chip) chipWrap.appendChild(chip);
-      });
-      if (list.length > 36) {
-        const more = document.createElement('span');
-        more.style.cssText = 'font-size:11px;color:var(--text-muted);padding:4px 6px;';
-        more.textContent = `+ 其餘 ${list.length - 36} 項...`;
-        chipWrap.appendChild(more);
-      }
       sec.appendChild(chipWrap);
+
+      const paginationBar = document.createElement('div');
+      paginationBar.className = 'section-pagination-bar';
+      sec.appendChild(paginationBar);
+
+      const renderChips = () => {
+        const filtered = searchQuery
+          ? list.filter((edge) => {
+              const tc = (edge.entity.nameTc || '').toLowerCase();
+              const en = (edge.entity.nameEn || '').toLowerCase();
+              return tc.includes(searchQuery) || en.includes(searchQuery);
+            })
+          : list;
+
+        countPill.textContent = searchQuery ? `${filtered.length} / ${list.length}` : String(list.length);
+        chipWrap.innerHTML = '';
+        paginationBar.innerHTML = '';
+
+        if (filtered.length === 0) {
+          chipWrap.innerHTML = `<span style="font-size:11.5px;color:var(--text-muted);padding:4px 2px;">找不到符合「${searchQuery}」的項目</span>`;
+          return;
+        }
+
+        const slice = filtered.slice(0, visibleLimit);
+        slice.forEach((edge) => {
+          const metaStr = edge.meta?.count
+            ? `×${edge.meta.count}`
+            : edge.meta?.chance
+            ? `${edge.meta.chance}%${edge.meta.rot ? ` (${edge.meta.rot})` : ''}`
+            : '';
+          const chip = this._makeChip(edge.target, metaStr);
+          if (chip) chipWrap.appendChild(chip);
+        });
+
+        const remaining = filtered.length - slice.length;
+        if (remaining > 0) {
+          const loadMoreBtn = document.createElement('button');
+          loadMoreBtn.type = 'button';
+          loadMoreBtn.className = 'section-more-btn';
+          const step = Math.min(40, remaining);
+          loadMoreBtn.textContent = `展開更多 (+${step})`;
+          loadMoreBtn.addEventListener('click', () => {
+            visibleLimit += 40;
+            renderChips();
+          });
+          paginationBar.appendChild(loadMoreBtn);
+
+          const showAllBtn = document.createElement('button');
+          showAllBtn.type = 'button';
+          showAllBtn.className = 'section-more-btn';
+          showAllBtn.textContent = `顯示全部 (${filtered.length})`;
+          showAllBtn.addEventListener('click', () => {
+            visibleLimit = filtered.length;
+            renderChips();
+          });
+          paginationBar.appendChild(showAllBtn);
+        } else if (filtered.length > 24 && visibleLimit > 24) {
+          const collapseBtn = document.createElement('button');
+          collapseBtn.type = 'button';
+          collapseBtn.className = 'section-more-btn';
+          collapseBtn.textContent = '收合清單';
+          collapseBtn.addEventListener('click', () => {
+            visibleLimit = 24;
+            renderChips();
+          });
+          paginationBar.appendChild(collapseBtn);
+        }
+      };
+
+      renderChips();
       frag.appendChild(sec);
     }
     return frag;
@@ -426,7 +516,11 @@ export class InspectorView {
     this.titleEl.textContent = wf.nameTc;
 
     const imgUrl = wf.imageName ? `https://cdn.warframestat.us/img/${wf.imageName}` : '';
+    const pendingHtml = wf.pendingStats
+      ? `<div class="pending-badge">★ 最新上架 Prime：遺物掉落與部件關聯已同步，官方詳細數值更新後將自動覆寫。</div>`
+      : '';
     this.bodyEl.innerHTML = `
+      ${pendingHtml}
       ${imgUrl ? `<img class="detail-hero-img" src="${imgUrl}" alt="${wf.nameEn}" onerror="this.style.display='none'" />` : ''}
       <div class="detail-desc">${wf.descTc || '無描述資料。'}</div>
       <div class="stats-mini-grid">
@@ -465,7 +559,7 @@ export class InspectorView {
     this.bodyEl.appendChild(abSec);
 
     this.footerEl.innerHTML = `
-      <span style="font-size:11px;color:var(--text-muted);">點擊上方部件／材料可一路追蹤掉落遺物與星域</span>
+      <span style="font-size:11px;color:var(--text-muted);">點擊星雲部件即可展開／收合配方與掉落遺物</span>
     `;
   }
 
@@ -480,7 +574,11 @@ export class InspectorView {
     this.titleEl.textContent = wpn.nameTc;
 
     const imgUrl = wpn.imageName ? `https://cdn.warframestat.us/img/${wpn.imageName}` : '';
+    const pendingHtml = wpn.pendingStats
+      ? `<div class="pending-badge">★ 最新上架 Prime：遺物掉落與部件關聯已同步，完整面板數值待官方資料庫更新。</div>`
+      : '';
     this.bodyEl.innerHTML = `
+      ${pendingHtml}
       ${imgUrl ? `<img class="detail-hero-img" src="${imgUrl}" alt="${wpn.nameEn}" onerror="this.style.display='none'" />` : ''}
       <div class="detail-desc">${wpn.descTc || '無描述資料。'}</div>
       <div class="stats-mini-grid">
@@ -495,7 +593,7 @@ export class InspectorView {
     if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
 
     this.footerEl.innerHTML = `
-      <span style="font-size:11px;color:var(--text-muted);">${wpn.nameEn} · 點擊部件即可追蹤遺物與星圖</span>
+      <span style="font-size:11px;color:var(--text-muted);">${wpn.nameEn} · 點擊部件可展開／收合遺物與星圖</span>
     `;
   }
 
@@ -558,7 +656,6 @@ export class InspectorView {
     });
     renderRewards();
 
-    // Also render mission nodes where this relic drops!
     const neighborsFrag = this._renderGroupedNeighbors(entity.id, ['DROPS_ITEM']);
     if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
 
@@ -571,9 +668,10 @@ export class InspectorView {
   // 6. Resource / Component / Drop Item Inspector
   // =========================================================================
   renderItem(entity, item) {
-    this.emblemEl.innerHTML = `<span style="font-size:16px;">◆</span>`;
-    this.emblemEl.style.color = '#10b981';
-    this.kickerEl.textContent = `${ENTITY_TYPE_LABELS.item} // ${item?.rarity || 'RESOURCE'}`;
+    const isResource = entity.type === 'resource';
+    this.emblemEl.innerHTML = `<span style="font-size:16px;">${isResource ? '◆' : '⚙'}</span>`;
+    this.emblemEl.style.color = isResource ? '#10b981' : '#fb923c';
+    this.kickerEl.textContent = `${ENTITY_TYPE_LABELS[entity.type] || '物件'} // ${item?.rarity || (isResource ? 'RESOURCE' : 'COMPONENT')}`;
     this.titleEl.textContent = item?.nameTc || entity.nameTc;
 
     this.bodyEl.innerHTML = item?.descTc

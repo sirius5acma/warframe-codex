@@ -286,12 +286,13 @@ body.inspector-open .hud-top-bar {
   flex-shrink: 0;
 }
 
-.type-warframe { color: var(--type-warframe); background: rgba(56, 189, 248, 0.12); }
-.type-weapon   { color: var(--type-weapon);   background: rgba(251, 191, 36, 0.12); }
-.type-relic    { color: var(--type-relic);    background: rgba(167, 139, 250, 0.12); }
-.type-item     { color: var(--type-item);     background: rgba(16, 185, 129, 0.12); }
-.type-node     { color: var(--type-node);     background: rgba(244, 114, 182, 0.12); }
-.type-planet   { color: var(--type-planet);   background: rgba(242, 218, 159, 0.12); }
+.type-warframe  { color: var(--type-warframe);  background: rgba(56, 189, 248, 0.12); }
+.type-weapon    { color: var(--type-weapon);    background: rgba(251, 191, 36, 0.12); }
+.type-relic     { color: var(--type-relic);     background: rgba(167, 139, 250, 0.12); }
+.type-resource  { color: var(--type-resource);  background: rgba(16, 185, 129, 0.12); }
+.type-component { color: var(--type-component); background: rgba(251, 146, 60, 0.12); }
+.type-node      { color: var(--type-node);      background: rgba(244, 114, 182, 0.12); }
+.type-planet    { color: var(--type-planet);    background: rgba(242, 218, 159, 0.12); }
 
 /* Buttons */
 .wf-btn,
@@ -825,12 +826,62 @@ body.steel-path .btn-steel {
   color: var(--accent-bright);
 }
 
-.entity-chip.chip-warframe { border-color: rgba(56, 189, 248, 0.4); }
-.entity-chip.chip-weapon   { border-color: rgba(251, 191, 36, 0.4); }
-.entity-chip.chip-relic    { border-color: rgba(167, 139, 250, 0.45); color: #e2d9ff; }
-.entity-chip.chip-item     { border-color: rgba(16, 185, 129, 0.45); color: #c7f9e5; }
-.entity-chip.chip-node     { border-color: rgba(244, 114, 182, 0.45); color: #ffd4eb; }
-.entity-chip.chip-planet   { border-color: rgba(242, 218, 159, 0.45); color: #fdf1cf; }
+.entity-chip.chip-warframe  { border-color: rgba(56, 189, 248, 0.45); color: #cdefff; }
+.entity-chip.chip-weapon    { border-color: rgba(251, 191, 36, 0.45); color: #fef0c7; }
+.entity-chip.chip-relic     { border-color: rgba(167, 139, 250, 0.48); color: #e2d9ff; }
+.entity-chip.chip-resource  { border-color: rgba(16, 185, 129, 0.5); color: #c7f9e5; }
+.entity-chip.chip-component { border-color: rgba(251, 146, 60, 0.5); color: #ffedd5; }
+.entity-chip.chip-node      { border-color: rgba(244, 114, 182, 0.48); color: #ffd4eb; }
+.entity-chip.chip-planet    { border-color: rgba(242, 218, 159, 0.48); color: #fdf1cf; }
+
+.section-mini-search {
+  padding: 6px 10px;
+  font-size: 11.5px;
+  background: rgba(5, 9, 18, 0.72);
+  border: 1px solid rgba(217, 184, 120, 0.22);
+  color: var(--text-main);
+  outline: none;
+  width: 100%;
+}
+
+.section-mini-search:focus {
+  border-color: var(--wf-cyan);
+}
+
+.section-pagination-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.section-more-btn {
+  padding: 4px 10px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  background: rgba(110, 231, 249, 0.1);
+  border: 1px solid rgba(110, 231, 249, 0.36);
+  color: var(--wf-cyan);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.section-more-btn:hover {
+  background: rgba(110, 231, 249, 0.22);
+  color: #fff;
+}
+
+.pending-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
 
 /* Stats Mini Grid */
 .stats-mini-grid {

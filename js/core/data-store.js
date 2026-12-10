@@ -9,7 +9,8 @@ export const ENTITY_TYPE_LABELS = {
   warframe: '戰甲',
   weapon: '武器',
   relic: '遺物',
-  item: '材料／部件',
+  resource: '資源材料',
+  component: '裝備部件',
   node: '任務節點',
   planet: '星域',
 };
@@ -18,7 +19,8 @@ export const ENTITY_TYPE_COLORS = {
   warframe: '#38bdf8',
   weapon: '#fbbf24',
   relic: '#a78bfa',
-  item: '#10b981',
+  resource: '#10b981',
+  component: '#fb923c',
   node: '#f472b6',
   planet: '#f2da9f',
 };
@@ -202,6 +204,8 @@ class CodexDataStore {
         const map = await this.loadCatalog('relics');
         return { entity, detail: map[entity.rawId] || null };
       }
+      case 'resource':
+      case 'component':
       case 'item': {
         const map = await this.loadCatalog('items');
         return { entity, detail: map[entity.rawId] || null };
@@ -233,7 +237,7 @@ class CodexDataStore {
       }
     }
 
-    const typePriority = { warframe: 1, weapon: 2, planet: 3, relic: 4, item: 5, node: 6 };
+    const typePriority = { warframe: 1, weapon: 2, planet: 3, relic: 4, resource: 5, component: 6, node: 7 };
     const sortFn = (a, b) => (typePriority[a.type] || 9) - (typePriority[b.type] || 9);
 
     return [...exact.sort(sortFn), ...prefix.sort(sortFn), ...partial.sort(sortFn)].slice(0, limit);

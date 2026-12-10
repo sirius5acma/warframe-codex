@@ -1,12 +1,14 @@
 /**
  * Pure-ID Weapons Builder
  * - Uses official uniqueName from WFCD Primary/Secondary/Melee datasets
- * - Fixes Zaw categoryId ("zaw") and properly writes generated Zaw fallback descriptions
- * - Preserves crafting components (uniqueName + count) for knowledge graph linking
+ * - Fixes blueprint naming strictly via ExportRecipes resultType (no more BoltorBlueprint!)
+ * - Auto-synthesizes newest Prime Weapons detected in official Relic drop tables (e.g. Rauta Prime, Vitrica Prime)
  */
 
-export function buildWeapons({ wfcdPrimary, wfcdSecondary, wfcdMelee, i18n }) {
+export function buildWeapons({ wfcdPrimary, wfcdSecondary, wfcdMelee, relicIndex, i18n }) {
   const weaponsIndex = {};
+  const existingNamesNorm = new Set();
+  const baseByNorm = new Map();
 
   const datasets = [
     { categoryId: 'primary', items: wfcdPrimary || [] },
@@ -37,26 +39,21 @@ export function buildWeapons({ wfcdPrimary, wfcdSecondary, wfcdMelee, i18n }) {
       for (const dep of w.components || []) {
         const depUid = dep.uniqueName;
         if (!depUid || depUid === w.uniqueName) continue;
+
+        // Resolve strictly by component's own uniqueName (ExportRecipes resultType fixes BoltorBlueprint etc.!)
         const depRes = i18n.resolveUniqueName(depUid, dep.name || '');
         const isPart = /Blueprint$|WeaponParts|Barrel|Receiver|Stock|Blade|Handle|Grip|Link|String|Limb|Hilt|Guard|Gauntlet|Disc|Head|Ornament|Pouch|Stars/i.test(depUid);
-
-        let compNameEn = depRes.nameEn;
-        let compNameTc = depRes.nameTc;
-        if (/Blueprint$/i.test(depUid) && !compNameEn.toLowerCase().includes(w.name.toLowerCase())) {
-          compNameEn = `${w.name} Blueprint`;
-          compNameTc = `${resolved.nameTc} 藍圖`;
-        }
 
         components.push({
           id: depUid,
           kind: isPart ? 'component' : 'resource',
-          nameTc: compNameTc,
-          nameEn: compNameEn,
+          nameTc: depRes.nameTc,
+          nameEn: depRes.nameEn,
           count: Number(dep.itemCount || 1),
         });
       }
 
-      weaponsIndex[w.uniqueName] = {
+      const record = {
         id: w.uniqueName,
         nameTc: resolved.nameTc,
         nameEn: w.name,
@@ -78,13 +75,83 @@ export function buildWeapons({ wfcdPrimary, wfcdSecondary, wfcdMelee, i18n }) {
         },
         components,
       };
+
+      weaponsIndex[w.uniqueName] = record;
+      const normName = i18n.normalizeKey(w.name);
+      existingNamesNorm.add(normName);
+      if (!record.isPrime) baseByNorm.set(normName, record);
     }
+  }
+
+  // =========================================================================
+  // Auto-detect newest Prime Weapons present in official Relic drop tables
+  // (e.g. Rauta Prime, Vitrica Prime) that WFCD/PublicExport hasn't synced yet.
+  // =========================================================================
+  const pendingWeaponParts = new Map();
+  const weaponPartPattern = /^(.+?\s+Prime)\s+(Blueprint|Barrel|Receiver|Stock|Blade|Handle|Grip|String|Upper Limb|Lower Limb|Hilt|Guard|Gauntlet|Disc|Head|Ornament|Pouch|Stars|Link|Motor|Chain|Boot)$/i;
+
+  for (const relic of Object.values(relicIndex || {})) {
+    for (const r of relic.rewards || []) {
+      const m = (r.nameEn || '').match(weaponPartPattern);
+      if (!m) continue;
+      const parentEn = m[1].trim();
+      const parentNorm = i18n.normalizeKey(parentEn);
+      if (existingNamesNorm.has(parentNorm)) continue;
+
+      if (!pendingWeaponParts.has(parentNorm)) {
+        pendingWeaponParts.set(parentNorm, { nameEn: parentEn, parts: new Map() });
+      }
+      pendingWeaponParts.get(parentNorm).parts.set(r.itemId, r);
+    }
+  }
+
+  let autoAddedPending = 0;
+  for (const [parentNorm, group] of pendingWeaponParts.entries()) {
+    // Only synthesize as Weapon if it has at least one weapon-specific part (not just Blueprint alone)
+    const partNames = Array.from(group.parts.values()).map((p) => p.nameEn.toLowerCase());
+    const hasWeaponPart = partNames.some((n) => !n.endsWith(' blueprint'));
+    if (!hasWeaponPart) continue;
+
+    const baseEn = group.nameEn.replace(/\s+prime$/i, '').trim();
+    const baseWpn = baseByNorm.get(i18n.normalizeKey(baseEn)) || null;
+    if (!baseWpn) continue; // Only synthesize when base Primary/Secondary/Melee weapon exists (excludes Archguns)
+    const categoryId = baseWpn.categoryId;
+    const categoryTc = i18n.resolveEnum('weaponCategories', categoryId, categoryId);
+
+    const pendingId = `pending:wpn:${parentNorm.replace(/\s+/g, '_')}`;
+    const nameTc = i18n.resolveBaseOrPrimeName(group.nameEn) || group.nameEn;
+
+    weaponsIndex[pendingId] = {
+      id: pendingId,
+      nameTc,
+      nameEn: group.nameEn,
+      categoryId,
+      categoryTc,
+      typeEn: baseWpn?.typeEn || 'Prime',
+      typeTc: baseWpn?.typeTc || 'Prime 武器',
+      mr: baseWpn?.mr || 0,
+      isPrime: true,
+      vaulted: false,
+      pendingStats: true,
+      imageName: baseWpn?.imageName || null,
+      descTc: `【最新上架 Prime 武器】官方掉落表已收錄其遺物部件，完整面板數值待官方資料庫同步後自動更新。${baseWpn?.descTc ? `\n\n原型簡介：${baseWpn.descTc}` : ''}`,
+      stats: baseWpn?.stats || { critChance: 0, critMultiplier: 0, statusChance: 0, totalDamage: 0, fireRate: 0 },
+      components: Array.from(group.parts.values()).map((r) => ({
+        id: r.itemId,
+        kind: 'component',
+        nameTc: r.nameTc,
+        nameEn: r.nameEn,
+        count: 1,
+      })),
+    };
+    autoAddedPending++;
   }
 
   return {
     weaponsIndex,
     stats: {
       weapons: Object.keys(weaponsIndex).length,
+      pendingWeaponsAdded: autoAddedPending,
     },
   };
 }
