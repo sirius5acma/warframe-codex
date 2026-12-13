@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { fetchJsonStrict } from './lib/fetcher.js';
+import { fetchJsonStrict, fetchTextStrict } from './lib/fetcher.js';
 import { createI18nResolver } from './lib/i18n-resolver.js';
 import { buildPlanetsAndNodes } from './builders/planets.js';
 import { buildRelics } from './builders/relics.js';
@@ -41,6 +41,21 @@ const SOURCES = {
   wfcdI18nTc: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/i18n/tc.json',
 };
 
+const WIKI_ENEMY_PARTITIONS = [
+  'grineer',
+  'corpus',
+  'infestation',
+  'orokin',
+  'sentient',
+  'stalker',
+  'narmer',
+  'themurmur',
+  'techrot',
+  'scaldra',
+  'anarchs',
+  'unaffiliated',
+];
+
 async function main() {
   const force = process.argv.includes('--force');
   console.log('🚀 [1/6] 啟動 Warframe Codex 純 ID 圖譜建置管線...');
@@ -52,12 +67,26 @@ async function main() {
   const starchartMeta = JSON.parse(starchartMetaText);
 
   const entries = Object.entries(SOURCES);
-  const fetchedEntries = await Promise.all(
-    entries.map(async ([key, url]) => {
-      const res = await fetchJsonStrict(url);
-      return [key, res];
-    })
-  );
+  const [fetchedEntries, wikiEnemyTexts] = await Promise.all([
+    Promise.all(
+      entries.map(async ([key, url]) => {
+        const res = await fetchJsonStrict(url);
+        return [key, res];
+      })
+    ),
+    Promise.all(
+      WIKI_ENEMY_PARTITIONS.map(async (part) => {
+        const url = `https://wiki.warframe.com/w/Module:Enemies/data/${part}?action=raw`;
+        try {
+          const res = await fetchTextStrict(url, { retries: 1, timeoutMs: 20000 });
+          return res.text;
+        } catch (err) {
+          console.warn(`⚠️ 官方 Wiki 敵人出沒分檔 (${part}) 暫時無法存取，略過：${err.message}`);
+          return '';
+        }
+      })
+    ),
+  ]);
   const fetched = Object.fromEntries(fetchedEntries);
 
   console.log('🛡️ [2/6] 計算完整上游與設定檔指紋...');
@@ -68,6 +97,9 @@ async function main() {
   for (const [key] of entries) {
     hash.update(key);
     hash.update(fetched[key].text);
+  }
+  for (const txt of wikiEnemyTexts) {
+    hash.update(txt);
   }
   const sourceHash = hash.digest('hex');
 
@@ -97,7 +129,7 @@ async function main() {
     overrides,
   });
 
-  console.log('🌌 [4/6] 建置星域、節點、遺物、戰甲、武器、MOD 與賦能純 ID 索引...');
+  console.log('🌌 [4/6] 建置星域、節點、遺物、戰甲、武器、MOD、賦能與敵人純 ID 索引...');
   const planetsRes = buildPlanetsAndNodes({
     exportRegions: fetched.exportRegions.data,
     solNodes: fetched.solNodes.data,
@@ -142,6 +174,9 @@ async function main() {
     exportEnemies: fetched.exportEnemies.data,
     wfcdEnemies: fetched.wfcdEnemies.data,
     dropData: fetched.dropData.data,
+    wikiEnemyTexts,
+    planetIndex: planetsRes.planetIndex,
+    nodeIndex: planetsRes.nodeIndex,
     i18n,
   });
 

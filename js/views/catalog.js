@@ -1,6 +1,5 @@
 import { dataStore, ENTITY_TYPE_LABELS } from '../core/data-store.js?v=20261213-p2';
 import { createModCardElement, createArcaneCardElement } from './mod-card.js?v=20261213-p0b';
-import { getFactionSvgMarkup } from './icons.js';
 
 /**
  * Global Omnibox Search + Pure-ID Catalog Browse Drawer (Warframes / Weapons / Relics / Mods / Arcanes / Enemies)
@@ -311,8 +310,22 @@ export class CatalogAndOmniboxController {
       if (this.activeCatalog === 'relics' && Array.isArray(item.rewards)) {
         return item.rewards.some((r) => (r.nameTc || '').toLowerCase().includes(q) || (r.nameEn || '').toLowerCase().includes(q));
       }
-      if (this.activeCatalog === 'enemies' && Array.isArray(item.drops)) {
-        return item.drops.some((d) => (d.nameTc || '').toLowerCase().includes(q) || (d.nameEn || '').toLowerCase().includes(q));
+      if (this.activeCatalog === 'enemies') {
+        if (Array.isArray(item.drops) && item.drops.some((d) => (d.nameTc || '').toLowerCase().includes(q) || (d.nameEn || '').toLowerCase().includes(q))) {
+          return true;
+        }
+        if (
+          Array.isArray(item.planetIds) &&
+          item.planetIds.some((pid) => {
+            const p = dataStore.getPlanet(pid);
+            return p && ((p.nameTc || '').toLowerCase().includes(q) || (p.nameEn || '').toLowerCase().includes(q));
+          })
+        ) {
+          return true;
+        }
+        if (Array.isArray(item.spawnMissionsTc) && item.spawnMissionsTc.some((m) => m.toLowerCase().includes(q))) {
+          return true;
+        }
       }
       return false;
     });
@@ -338,10 +351,10 @@ export class CatalogAndOmniboxController {
     } else if (this.activeCatalog === 'arcanes') {
       filtered.sort((a, b) => (a.nameTc || '').localeCompare(b.nameTc || '', 'zh-Hant'));
     } else if (this.activeCatalog === 'enemies') {
-      // Prioritize enemies with images & drop tables first, then alphabetical TC
+      // Prioritize enemies with real portraits, spawn locations & drop tables first, then alphabetical TC
       filtered.sort((a, b) => {
-        const scoreA = (a.drops?.length > 0 ? 2 : 0) + (a.imageName ? 1 : 0);
-        const scoreB = (b.drops?.length > 0 ? 2 : 0) + (b.imageName ? 1 : 0);
+        const scoreA = (a.imageUrl ? 4 : 0) + (a.drops?.length > 0 ? 2 : 0) + (a.planetIds?.length > 0 || a.spawnMissionsTc?.length > 0 ? 1 : 0);
+        const scoreB = (b.imageUrl ? 4 : 0) + (b.drops?.length > 0 ? 2 : 0) + (b.planetIds?.length > 0 || b.spawnMissionsTc?.length > 0 ? 1 : 0);
         if (scoreB !== scoreA) return scoreB - scoreA;
         return (a.nameTc || '').localeCompare(b.nameTc || '', 'zh-Hant');
       });
@@ -386,28 +399,67 @@ export class CatalogAndOmniboxController {
       if (this.activeCatalog === 'enemies') {
         const card = document.createElement('div');
         card.className = 'catalog-card enemy-card';
-        const emblemSvg = getFactionSvgMarkup(item.factionId, 34);
         const dropCount = item.drops?.length || 0;
         const statsBits = [];
         if (item.stats?.health > 0) statsBits.push(`HP ${item.stats.health}`);
         if (item.stats?.shield > 0) statsBits.push(`盾 ${item.stats.shield}`);
         if (item.stats?.armor > 0) statsBits.push(`甲 ${item.stats.armor}`);
 
-        const mediaHtml = item.imageName
-          ? `<div class="enemy-card-media">
-              <img src="https://cdn.warframestat.us/img/${item.imageName}" loading="lazy" alt="${item.nameEn}" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" />
-              <div class="enemy-emblem-fallback hidden">${emblemSvg}</div>
-            </div>`
-          : `<div class="enemy-card-media"><div class="enemy-emblem-fallback">${emblemSvg}</div></div>`;
+        // Build concise spawn location line from Pure-ID planetIds + official spawnMissionsTc
+        const planetNames = (item.planetIds || []).map((pid) => dataStore.getPlanet(pid)?.nameTc).filter(Boolean);
+        const spawnParts = [];
+        if (planetNames.length > 0) {
+          spawnParts.push(
+            planetNames.length <= 2
+              ? planetNames.join(' · ')
+              : `${planetNames.slice(0, 2).join(' · ')} +${planetNames.length - 2}`
+          );
+        }
+        if (item.spawnMissionsTc?.length > 0) {
+          spawnParts.push(item.spawnMissionsTc[0]);
+        }
+        const spawnText = spawnParts.join('｜');
 
-        card.innerHTML = `
-          ${mediaHtml}
+        const mediaWrap = document.createElement('div');
+        mediaWrap.className = 'enemy-card-media';
+        const noImgBox = document.createElement('div');
+        noImgBox.className = 'enemy-no-portrait';
+        noImgBox.innerHTML = `<span>◌</span><small>無圖鑑影像</small>`;
+
+        if (item.imageUrl) {
+          const img = document.createElement('img');
+          img.src = item.imageUrl;
+          img.loading = 'lazy';
+          img.alt = item.nameEn || item.nameTc;
+          let triedFallback = false;
+          img.addEventListener('error', () => {
+            if (!triedFallback && item.fallbackIconUrl) {
+              triedFallback = true;
+              img.src = item.fallbackIconUrl;
+            } else {
+              img.style.display = 'none';
+              noImgBox.classList.remove('hidden');
+            }
+          });
+          noImgBox.classList.add('hidden');
+          mediaWrap.appendChild(img);
+          mediaWrap.appendChild(noImgBox);
+        } else {
+          mediaWrap.appendChild(noImgBox);
+        }
+
+        card.appendChild(mediaWrap);
+        const infoFrag = document.createElement('div');
+        infoFrag.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;flex:1;';
+        infoFrag.innerHTML = `
           <span class="enemy-faction-pill">${item.factionTc}</span>
           <div class="catalog-card-title">${item.nameTc}</div>
           ${item.nameTc !== item.nameEn ? `<div class="catalog-card-sub">${item.nameEn}</div>` : ''}
+          ${spawnText ? `<div class="enemy-spawn-line" title="${[...planetNames, ...(item.spawnMissionsTc || [])].join(' · ')}">📍 ${spawnText}</div>` : ''}
           ${statsBits.length ? `<div class="enemy-stats-mini">${statsBits.map((s) => `<span>${s}</span>`).join('')}</div>` : ''}
           <div class="enemy-drop-badge${dropCount === 0 ? ' empty' : ''}">${dropCount > 0 ? `掉落 ${dropCount} 項` : '圖鑑單位'}</div>
         `;
+        card.appendChild(infoFrag);
         card.addEventListener('click', () => {
           this.closeCatalog();
           this.onSelectEntity?.(`enemy:${item.id}`);

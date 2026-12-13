@@ -1353,17 +1353,27 @@ body.steel-path .btn-steel {
   width: 84px;
   height: 84px;
   object-fit: contain;
+  border-radius: 4px;
 }
 
-.enemy-emblem-fallback {
-  width: 66px;
-  height: 66px;
-  border-radius: 50%;
+.enemy-no-portrait {
+  width: 72px;
+  height: 72px;
+  border-radius: 6px;
   background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(248, 113, 113, 0.35);
+  border: 1px dashed rgba(148, 163, 184, 0.35);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.enemy-no-portrait span {
+  font-size: 18px;
+  opacity: 0.6;
 }
 
 .enemy-faction-pill {
@@ -1373,6 +1383,28 @@ body.steel-path .btn-steel {
   background: rgba(248, 113, 113, 0.14);
   border: 1px solid rgba(248, 113, 113, 0.38);
   color: #fecaca;
+}
+
+.enemy-spawn-line {
+  font-size: 11px;
+  color: #fde68a;
+  line-height: 1.35;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 2px;
+}
+
+.enemy-mission-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 3px;
+  font-size: 12px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(110, 231, 249, 0.38);
+  color: #e0f2fe;
 }
 
 .enemy-stats-mini {

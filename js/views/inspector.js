@@ -861,7 +861,7 @@ export class InspectorView {
   }
 
   // =========================================================================
-  // 5.7 Enemy Inspector (#13 — Official DE Lore, Stats & Clickable Kill Drops!)
+  // 5.7 Enemy Inspector (#13 — Real DE Portrait, Spawn Planets/Missions & Drops!)
   // =========================================================================
   renderEnemy(entity, enemy) {
     if (!enemy) {
@@ -874,10 +874,6 @@ export class InspectorView {
     this.emblemEl.style.color = factionColor;
     this.kickerEl.textContent = `ENEMY // ${enemy.factionTc}${enemy.nameTc !== enemy.nameEn ? ` // ${enemy.nameEn}` : ''}`;
     this.titleEl.textContent = enemy.nameTc;
-
-    const heroHtml = enemy.imageName
-      ? `<div class="detail-hero"><img src="https://cdn.warframestat.us/img/${enemy.imageName}" alt="${enemy.nameEn}" onerror="this.parentElement.style.display='none'" /></div>`
-      : '';
 
     const modDropNote =
       enemy.modDropChance > 0
@@ -893,7 +889,7 @@ export class InspectorView {
           </div>`;
 
     this.bodyEl.innerHTML = `
-      ${heroHtml}
+      <div id="ins-enemy-hero-host"></div>
       ${modDropNote}
       ${enemy.descTc ? `<div class="detail-desc">${enemy.descTc}</div>` : ''}
       <div class="stats-mini-grid">
@@ -903,6 +899,80 @@ export class InspectorView {
         <div class="stat-tile"><div class="stat-tile-label">擊殺經驗</div><div class="stat-tile-val">${enemy.stats?.xp ?? 0}</div></div>
       </div>
     `;
+
+    // Real DE enemy portrait with automatic fallbackIconUrl
+    const heroHost = this.bodyEl.querySelector('#ins-enemy-hero-host');
+    if (heroHost && enemy.imageUrl) {
+      const heroWrap = document.createElement('div');
+      heroWrap.className = 'detail-hero';
+      const img = document.createElement('img');
+      img.src = enemy.imageUrl;
+      img.alt = enemy.nameEn || enemy.nameTc;
+      let triedFallback = false;
+      img.addEventListener('error', () => {
+        if (!triedFallback && enemy.fallbackIconUrl) {
+          triedFallback = true;
+          img.src = enemy.fallbackIconUrl;
+        } else {
+          heroWrap.style.display = 'none';
+        }
+      });
+      heroWrap.appendChild(img);
+      heroHost.appendChild(heroWrap);
+    }
+
+    // Spawn Planets (clickable -> Fly straight to 3D Star Chart!)
+    const planetIds = (enemy.planetIds || []).filter((pid) => dataStore.getPlanet(pid));
+    if (planetIds.length > 0) {
+      const pSec = document.createElement('section');
+      pSec.className = 'section-block';
+      pSec.innerHTML = `<div class="section-label"><span>出沒星域（點擊飛往 3D 星圖）</span><span class="count-pill">${planetIds.length}</span></div>`;
+      const pWrap = document.createElement('div');
+      pWrap.className = 'chip-list';
+      planetIds.forEach((pid) => {
+        const planet = dataStore.getPlanet(pid);
+        if (!planet) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'entity-chip chip-planet';
+        btn.innerHTML = `<span>🌍 ${planet.nameTc}</span><span class="chip-meta">飛往 3D</span>`;
+        btn.addEventListener('click', () => this.onFlyToPlanet?.(pid, true));
+        pWrap.appendChild(btn);
+      });
+      pSec.appendChild(pWrap);
+      this.bodyEl.appendChild(pSec);
+    }
+
+    // Specific Spawn Nodes + Mission Modes (Rescue, Spy, Assassination, Bounties, etc.)
+    const spawnNodes = (enemy.spawnNodeIds || []).map((nid) => dataStore.getNode(nid)).filter(Boolean);
+    const spawnMissions = enemy.spawnMissionsTc || [];
+    if (spawnNodes.length > 0 || spawnMissions.length > 0) {
+      const mSec = document.createElement('section');
+      mSec.className = 'section-block';
+      mSec.innerHTML = `<div class="section-label"><span>出沒任務與地點</span><span class="count-pill">${spawnNodes.length + spawnMissions.length}</span></div>`;
+      const mWrap = document.createElement('div');
+      mWrap.className = 'chip-list';
+
+      spawnNodes.forEach((node) => {
+        const planet = dataStore.getPlanet(node.planetId);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'entity-chip chip-node';
+        btn.innerHTML = `<span>📍 ${node.nameTc}</span><span class="chip-meta">${planet ? `${planet.nameTc} · ` : ''}${node.missionTypeTc}</span>`;
+        btn.addEventListener('click', () => this.onNavigateEntity?.(`node:${node.id}`));
+        mWrap.appendChild(btn);
+      });
+
+      spawnMissions.forEach((label) => {
+        const pill = document.createElement('span');
+        pill.className = 'enemy-mission-pill';
+        pill.textContent = label;
+        mWrap.appendChild(pill);
+      });
+
+      mSec.appendChild(mWrap);
+      this.bodyEl.appendChild(mSec);
+    }
 
     // Render structured clickable kill-drop tables
     const drops = enemy.drops || [];
@@ -966,7 +1036,7 @@ export class InspectorView {
     }
 
     this.footerEl.innerHTML = `
-      <span style="font-size:12px;color:var(--text-muted);">點擊任一掉落項目可直接在互動星雲追蹤關聯與用途</span>
+      <span style="font-size:11.5px;color:var(--text-muted);">出沒地點同步自官方 Warframe Wiki (CC BY-SA 4.0) · 點擊掉落項可延伸星雲</span>
     `;
   }
 
