@@ -6,24 +6,45 @@ import {
   computeEffectiveDrain,
   createModCardElement,
   createArcaneCardElement,
-} from './mod-card.js';
+} from './mod-card.js?v=20261213-p0b';
 
 /**
  * Interactive Warframe & Weapon Build Simulator (Pure-ID Architecture)
- * - Supports ALL Warframes (Aura + Exilus + 8 Main Slots + 2 Arcanes)
- *   and ALL Weapons (Stance for Melee + Exilus + 8 Main Slots + 1 Arcane)
- * - Official built-in polarities & stance polarities loaded for BOTH Warframes and Weapons
- * - Official 40-level weapon overlevel capacity (Kuva / Tenet / Coda / Paracesis: +2 rank per Forma up to Lv.40 / 80 cap)
- * - Complete official DE Exilus (isUtility) coverage across Warframes, Primary, Secondary & Melee
- * - Exact Pure-ID Melee Stance filtering via official compatibilityTags (*_STANCE / BAYONET)
- * - Exports Pure-ID shareable URL (#build=<base64>)
+ * - #01: Official 40-level weapon overlevel capacity (Kuva/Tenet/Coda/Paracesis) + built-in weapon polarities
+ * - #02: Complete official DE Exilus (isUtility) coverage across Warframes, Primary, Secondary & Melee
+ * - #03: Exact Pure-ID Melee Stance filtering via official compatibilityTags (*_STANCE / BAYONET)
+ * - #11: Strict equippable-only picker (checks compatibilityTags, incompatibilityTags, compatibleItems,
+ *        specificCompatEn, no-shield Warframes, and hides already-installed & mutually-exclusive conflictGroup mods!)
+ * - #12: Zero scroll-jump rendering (preserves scrollTop on both left slots pane & right card picker!)
  */
+// Pure-ID sets for Warframe mechanical incompatibilities (DE enforces these at runtime rather than via incompatibilityTags)
+const SHIELD_ONLY_MOD_IDS = new Set([
+  '/Lotus/Upgrades/Mods/Warframe/AvatarShieldMaxMod', // Redirection
+  '/Lotus/Upgrades/Mods/Warframe/Expert/AvatarShieldMaxModExpert', // Primed Redirection
+  '/Lotus/Upgrades/Mods/Warframe/AvatarShieldRechargeRateMod', // Fast Deflection
+  '/Lotus/Upgrades/Mods/Warframe/Expert/AvatarShieldRechargeRateModExpert', // Primed Fast Deflection
+  '/Lotus/Upgrades/Mods/Warframe/DualStat/FixedShieldAndShieldGatingDuration', // Catalyzing Shields
+  '/Lotus/Upgrades/Mods/Sets/Augur/WarframeAugurAccordMod', // Augur Accord
+  '/Lotus/Upgrades/Mods/Sets/Vigilante/WarframeVigilanteVigorMod', // Vigilante Vigor
+  '/Lotus/Upgrades/Mods/Warframe/Expert/AvatarRevengeDamageMeleeExpert', // Retribution
+  '/Lotus/Upgrades/Mods/Warframe/Expert/AvatarMissionSpecificResistanceIceExpert', // Warm Coat
+]);
+
+const ENERGY_ONLY_MOD_IDS = new Set([
+  '/Lotus/Upgrades/Mods/Warframe/AvatarPowerMaxMod', // Flow
+  '/Lotus/Upgrades/Mods/Warframe/Expert/AvatarPowerMaxModExpert', // Primed Flow
+  '/Lotus/Upgrades/Mods/Warframe/Kahl/KahlAvatarPowerMaxMod', // Archon Flow
+  '/Lotus/Upgrades/Mods/Warframe/AvatarSpawnEnergyMod', // Preparation
+  '/Lotus/Upgrades/Mods/Warframe/AvatarEnergyRegenMod', // Energy Nexus
+]);
+
 export class BuildSimulatorView {
   constructor({ onInspectEntity, onToast }) {
     this.onInspectEntity = onInspectEntity;
     this.onToast = onToast;
 
     this.backdropEl = document.getElementById('builder-backdrop');
+    this.leftPaneEl = this.backdropEl?.querySelector('.builder-left');
     this.targetSelectEl = document.getElementById('builder-target-select');
     this.targetTypeTabs = document.querySelectorAll('#builder-type-tabs .filter-tab');
     this.capacityTextEl = document.getElementById('builder-capacity-text');
@@ -51,23 +72,22 @@ export class BuildSimulatorView {
       main: Array(8).fill('none'),
     };
 
-    // Current pure-ID build state
     this.state = {
-      targetType: 'warframe', // 'warframe' | 'weapon'
+      targetType: 'warframe',
       targetId: null,
-      potato: true, // Orokin Reactor / Catalyst installed (x2 capacity)
-      overlevelForma: 0, // 0..5 for maxLevelCap === 40 weapons (Kuva/Tenet/Coda/Paracesis)
+      potato: true,
+      overlevelForma: 0,
       slotPolarities: {
         special: 'none',
         exilus: 'none',
         main: Array(8).fill('none'),
       },
       slots: {
-        special: null, // { modId, rank }
+        special: null,
         exilus: null,
         main: Array(8).fill(null),
       },
-      arcanes: [null, null], // { arcaneId, rank }
+      arcanes: [null, null],
       title: '',
       notes: '',
     };
@@ -128,7 +148,7 @@ export class BuildSimulatorView {
       this.copyShareLink();
     });
 
-    this.pickerSearchEl?.addEventListener('input', () => this.renderPickerGrid());
+    this.pickerSearchEl?.addEventListener('input', () => this.renderPickerGrid({ resetScroll: true }));
     this.titleInputEl?.addEventListener('input', () => { this.state.title = this.titleInputEl.value; });
     this.notesInputEl?.addEventListener('input', () => { this.state.notes = this.notesInputEl.value; });
   }
@@ -246,13 +266,12 @@ export class BuildSimulatorView {
       main: [...builtIn.main],
     };
 
-    // For Kuva / Tenet / Coda / Paracesis (maxLevelCap === 40), default to 5 Forma (Lv.40 / 80 cap)
-    // while letting the user dial 0..5 Forma in the toolbar!
     const target = this.getTargetRecord();
     this.state.overlevelForma = target?.maxLevelCap > 30 ? 5 : 0;
 
     this.activePicker = { kind: 'main', index: 0 };
-    this.renderAll();
+    if (this.leftPaneEl) this.leftPaneEl.scrollTop = 0;
+    this.renderAll({ resetPickerScroll: true });
   }
 
   getTargetRecord() {
@@ -345,7 +364,6 @@ export class BuildSimulatorView {
     else if (kind === 'exilus') this.state.slotPolarities.exilus = nextPol;
     else this.state.slotPolarities.main[index] = nextPol;
 
-    // On 40-level weapons, if user Formas more slots than overlevelForma, bump overlevelForma automatically!
     const target = this.getTargetRecord();
     if (target?.maxLevelCap > 30) {
       const modified = this.countModifiedFormaSlots();
@@ -357,10 +375,10 @@ export class BuildSimulatorView {
     this.renderAll();
   }
 
-  renderAll() {
+  renderAll({ resetPickerScroll = false } = {}) {
     this.renderCapacityBar();
     this.renderSlots();
-    this.renderPickerGrid();
+    this.renderPickerGrid({ resetScroll: resetPickerScroll });
   }
 
   renderCapacityBar() {
@@ -440,9 +458,10 @@ export class BuildSimulatorView {
 
     wrap.appendChild(body);
     wrap.addEventListener('click', () => {
+      const kindChanged = this.activePicker.kind !== kind;
       this.activePicker = { kind, index };
       this.renderSlots();
-      this.renderPickerGrid();
+      this.renderPickerGrid({ resetScroll: kindChanged });
     });
     return wrap;
   }
@@ -477,21 +496,24 @@ export class BuildSimulatorView {
 
     wrap.appendChild(body);
     wrap.addEventListener('click', () => {
+      const kindChanged = this.activePicker.kind !== 'arcane';
       this.activePicker = { kind: 'arcane', index };
       this.renderSlots();
-      this.renderPickerGrid();
+      this.renderPickerGrid({ resetScroll: kindChanged });
     });
     return wrap;
   }
 
+  /**
+   * Preserves .builder-left scrollTop via atomic replaceChildren() so clicking a slot/card NEVER jumps (#12)!
+   */
   renderSlots() {
-    this.topSlotsEl.innerHTML = '';
-    this.mainSlotsEl.innerHTML = '';
-
+    const savedScrollTop = this.leftPaneEl ? this.leftPaneEl.scrollTop : 0;
     const group = this.getCompatibleSlotGroup();
 
+    const topFrag = document.createDocumentFragment();
     if (group === 'warframe') {
-      this.topSlotsEl.appendChild(
+      topFrag.appendChild(
         this._createSlotContainer({
           title: '光環 MOD',
           kind: 'special',
@@ -501,7 +523,7 @@ export class BuildSimulatorView {
         })
       );
     } else if (group === 'melee') {
-      this.topSlotsEl.appendChild(
+      topFrag.appendChild(
         this._createSlotContainer({
           title: '架式 MOD',
           kind: 'special',
@@ -512,7 +534,7 @@ export class BuildSimulatorView {
       );
     }
 
-    this.topSlotsEl.appendChild(
+    topFrag.appendChild(
       this._createSlotContainer({
         title: '特殊功能槽',
         kind: 'exilus',
@@ -522,13 +544,14 @@ export class BuildSimulatorView {
       })
     );
 
-    this.topSlotsEl.appendChild(this._createArcaneSlot(0));
+    topFrag.appendChild(this._createArcaneSlot(0));
     if (group === 'warframe') {
-      this.topSlotsEl.appendChild(this._createArcaneSlot(1));
+      topFrag.appendChild(this._createArcaneSlot(1));
     }
 
+    const mainFrag = document.createDocumentFragment();
     for (let i = 0; i < 8; i++) {
-      this.mainSlotsEl.appendChild(
+      mainFrag.appendChild(
         this._createSlotContainer({
           title: `MOD 槽 ${i + 1}`,
           kind: 'main',
@@ -539,48 +562,148 @@ export class BuildSimulatorView {
         })
       );
     }
+
+    this.topSlotsEl.replaceChildren(topFrag);
+    this.mainSlotsEl.replaceChildren(mainFrag);
+
+    if (this.leftPaneEl) {
+      this.leftPaneEl.scrollTop = savedScrollTop;
+    }
   }
 
-  getInstalledModIds() {
+  getInstalledModIdsAndConflicts() {
     const ids = new Set();
-    if (this.state.slots.special) ids.add(this.state.slots.special.modId);
-    if (this.state.slots.exilus) ids.add(this.state.slots.exilus.modId);
-    this.state.slots.main.forEach((s) => s && ids.add(s.modId));
-    return ids;
+    const conflictGroups = new Set();
+    const collect = (slot) => {
+      if (!slot?.modId) return;
+      ids.add(slot.modId);
+      const m = this.mods[slot.modId];
+      if (m?.conflictGroup) conflictGroups.add(m.conflictGroup);
+    };
+    collect(this.state.slots.special);
+    collect(this.state.slots.exilus);
+    this.state.slots.main.forEach(collect);
+    return { ids, conflictGroups };
   }
 
-  /**
-   * Checks whether a mod locked to a specific named Warframe/Weapon (e.g. "Zephyr", "Rubico", "Ack & Brunt")
-   * is compatible with the currently selected target (including Prime / Kuva / Tenet / Coda / Vandal / Wraith / Prisma variants).
-   */
   _matchesSpecificCompat(mod, target) {
     if (!mod.specificCompatEn) return true;
     if (!target?.nameEn) return false;
     const req = mod.specificCompatEn.toLowerCase().trim();
     const tgt = target.nameEn.toLowerCase().trim();
     if (tgt === req) return true;
-    if (tgt.startsWith(`${req} `)) return true; // e.g., "zephyr prime" / "rubico prime"
-    if (tgt.endsWith(` ${req}`)) return true;   // e.g., "kuva drakgoon" / "tenet tetra" / "prisma tetra" / "secura penta"
+    if (tgt.startsWith(`${req} `)) return true;
+    if (tgt.endsWith(` ${req}`)) return true;
     return false;
   }
 
-  renderPickerGrid() {
+  /**
+   * Strict #11 check: returns true ONLY if the mod is genuinely equippable on the current target & slot!
+   */
+  _isModEquippable(mod, { group, kind, target, wpn, wpnTags, installedIds, installedConflicts }) {
+    if (mod.slotGroup !== group) return false;
+
+    // Hide already-installed & mutually-exclusive conflictGroup mods completely ("不能裝備的不要出現")
+    if (installedIds.has(mod.id)) return false;
+    if (mod.conflictGroup && installedConflicts.has(mod.conflictGroup)) return false;
+
+    // Special Aura / Stance slot rules
+    if (kind === 'special') {
+      if (group === 'warframe') return mod.slotKind === 'aura';
+      if (mod.slotKind !== 'stance') return false;
+      if (wpn?.stanceTag) {
+        return Array.isArray(mod.compatibilityTags) && mod.compatibilityTags.includes(wpn.stanceTag);
+      }
+      return true;
+    }
+
+    if (mod.slotKind === 'aura' || mod.slotKind === 'stance') return false;
+
+    // Exilus slot rule
+    if (kind === 'exilus' && !mod.isExilus) return false;
+
+    // Official compatibleItems exact uniqueName whitelist
+    if (Array.isArray(mod.compatibleItems) && mod.compatibleItems.length > 0) {
+      if (!target?.id || !mod.compatibleItems.includes(target.id)) return false;
+    }
+
+    // Specific Warframe / Weapon lock (e.g., Zephyr, Rubico, Ack & Brunt)
+    if (!this._matchesSpecificCompat(mod, target)) return false;
+
+    // Warframe no-shield incompatibility check (Inaros / Nidus / Kullervo)
+    if (group === 'warframe' && target?.stats?.shield === 0) {
+      if (Array.isArray(mod.incompatibilityTags) && mod.incompatibilityTags.includes('SANDMAN')) {
+        return false;
+      }
+      if (SHIELD_ONLY_MOD_IDS.has(mod.id)) {
+        return false;
+      }
+    }
+
+    // Warframe no-energy incompatibility check (Hildryn / Lavos)
+    if (group === 'warframe' && target?.stats?.power === 0) {
+      if (ENERGY_ONLY_MOD_IDS.has(mod.id)) {
+        return false;
+      }
+    }
+
+    // Weapon official compatibilityTags & incompatibilityTags checks
+    if (wpn) {
+      if (Array.isArray(mod.incompatibilityTags) && mod.incompatibilityTags.length > 0 && wpnTags.size > 0) {
+        for (const badTag of mod.incompatibilityTags) {
+          if (wpnTags.has(badTag)) return false;
+        }
+      }
+
+      if (Array.isArray(mod.compatibilityTags) && mod.compatibilityTags.length > 0) {
+        // Mod requires at least one of its official compatibilityTags to be present on this weapon
+        // (e.g., BEAM, SEMI_AUTO, PROJECTILE, THROWN, SNIPER_AMMO, LAUNCHER_AMMO, DUAL_DAGGERS_STANCE, etc.)
+        const matched = mod.compatibilityTags.some((reqTag) => wpnTags.has(reqTag));
+        if (!matched) return false;
+      }
+
+      const wpnTypeEn = (wpn.typeEn || '').toLowerCase();
+      const isShotgun = wpnTypeEn.includes('shotgun');
+      const isSniper = wpnTypeEn.includes('sniper');
+      const isBow = wpnTypeEn === 'bow' || wpnTypeEn === 'crossbow';
+      const isTome = wpnTypeEn === 'tome' || (wpn.id || '').includes('Grimoire');
+
+      if (group === 'primary') {
+        if (mod.compatTag === 'shotgun' && !isShotgun) return false;
+        if (mod.compatTag === 'rifle' && isShotgun) return false;
+        if (mod.compatTag === 'sniper' && !isSniper) return false;
+        if (mod.compatTag === 'bow' && !isBow) return false;
+      } else if (group === 'secondary') {
+        if (mod.compatTag === 'tome' && !isTome) return false;
+      } else if (group === 'melee') {
+        if (mod.compatTag === 'glaive' && wpn.stanceTag !== 'GLAIVES_STANCE') return false;
+        if (mod.compatTag === 'dagger' && wpn.stanceTag !== 'DAGGERS_STANCE') return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Preserves #builder-picker-grid scrollTop unless resetScroll=true so clicking a card NEVER jumps upward (#12)!
+   */
+  renderPickerGrid({ resetScroll = false } = {}) {
+    const savedScrollTop = resetScroll ? 0 : this.pickerGridEl.scrollTop;
     const q = (this.pickerSearchEl?.value || '').trim().toLowerCase();
     const group = this.getCompatibleSlotGroup();
     const { kind, index } = this.activePicker;
-    this.pickerGridEl.innerHTML = '';
 
     // Arcane Picker
     if (kind === 'arcane') {
-      this.pickerTitleEl.textContent = `挑選賦能（槽位 ${index + 1}）`;
+      this.pickerTitleEl.textContent = `挑選相容賦能（槽位 ${index + 1}）`;
       const installedArcs = new Set(this.state.arcanes.filter(Boolean).map((a) => a.arcaneId));
       const list = Object.values(this.arcanes)
-        .filter((a) => a.slotGroup === group)
+        .filter((a) => a.slotGroup === group && !installedArcs.has(a.id))
         .filter((a) => !q || a.nameTc.toLowerCase().includes(q) || a.nameEn.toLowerCase().includes(q) || a.statsMaxTc.join(' ').toLowerCase().includes(q))
         .sort((a, b) => a.nameTc.localeCompare(b.nameTc, 'zh-Hant'));
 
       if (list.length === 0) {
-        this.pickerGridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;">無符合條件的相容賦能</div>`;
+        this.pickerGridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;">無符合條件的可裝備賦能</div>`;
         return;
       }
 
@@ -588,29 +711,22 @@ export class BuildSimulatorView {
       list.slice(0, 80).forEach((arc) => {
         const card = createArcaneCardElement(arc, {
           onClick: () => {
-            if (installedArcs.has(arc.id)) {
-              this.onToast?.(`「${arc.nameTc}」已安裝於其他賦能槽`);
-              return;
-            }
             this.state.arcanes[index] = { arcaneId: arc.id, rank: arc.maxRank };
             this.renderAll();
           },
         });
-        if (installedArcs.has(arc.id)) card.classList.add('already-installed');
         frag.appendChild(card);
       });
-      this.pickerGridEl.appendChild(frag);
+      this.pickerGridEl.replaceChildren(frag);
+      this.pickerGridEl.scrollTop = savedScrollTop;
       return;
     }
 
     // MOD Picker
     const target = this.getTargetRecord();
     const wpn = this.state.targetType === 'weapon' ? target : null;
-    const wpnTypeEn = (wpn?.typeEn || '').toLowerCase();
-    const isShotgun = wpnTypeEn.includes('shotgun');
-    const isSniper = wpnTypeEn.includes('sniper');
-    const isBow = wpnTypeEn === 'bow' || wpnTypeEn === 'crossbow';
-    const isTome = wpnTypeEn === 'tome' || (wpn?.id || '').includes('Grimoire');
+    const wpnTags = new Set(wpn?.compatibilityTags || []);
+    if (wpn?.stanceTag) wpnTags.add(wpn.stanceTag);
 
     const slotLabel =
       kind === 'special'
@@ -622,53 +738,27 @@ export class BuildSimulatorView {
         : kind === 'exilus'
         ? '特殊功能 MOD'
         : `一般 MOD（槽位 ${index + 1}）`;
-    this.pickerTitleEl.textContent = `挑選相容 ${slotLabel}`;
+    this.pickerTitleEl.textContent = `挑選可裝備 ${slotLabel}`;
 
-    const installedIds = this.getInstalledModIds();
+    const { ids: installedIds, conflictGroups: installedConflicts } = this.getInstalledModIdsAndConflicts();
+
+    const styleOrder = {
+      archon: 1,
+      umbra: 2,
+      primed: 3,
+      kinbound: 4,
+      galvanized: 5,
+      amalgam: 6,
+      tome: 7,
+      rare: 8,
+      uncommon: 9,
+      common: 10,
+    };
 
     const filtered = Object.values(this.mods)
-      .filter((m) => {
-        if (m.slotGroup !== group) return false;
-
-        // #03 Exact Melee Stance weapon-class matching via official DE compatibilityTags!
-        if (kind === 'special') {
-          if (group === 'warframe') return m.slotKind === 'aura';
-          if (m.slotKind !== 'stance') return false;
-          if (wpn?.stanceTag) {
-            return Array.isArray(m.compatibilityTags) && m.compatibilityTags.includes(wpn.stanceTag);
-          }
-          return true; // Zaw components without fixed stanceTag allow browsing stances
-        }
-
-        if (m.slotKind === 'aura' || m.slotKind === 'stance') return false;
-
-        // #02 Complete official Exilus filtering (Warframe + Primary + Secondary + Melee)
-        if (kind === 'exilus' && !m.isExilus) return false;
-
-        // Specific Warframe/Weapon augment or Exilus lock check
-        if (!this._matchesSpecificCompat(m, target)) return false;
-
-        // Primary sub-class rules
-        if (group === 'primary') {
-          if (m.compatTag === 'shotgun' && !isShotgun) return false;
-          if (m.compatTag === 'rifle' && isShotgun) return false;
-          if (m.compatTag === 'sniper' && !isSniper) return false;
-          if (m.compatTag === 'bow' && !isBow) return false;
-          // compatTag === 'primary_any' works on ALL primaries (Rifles, Shotguns, Bows, Snipers)
-        }
-
-        // Secondary sub-class rules
-        if (group === 'secondary') {
-          if (m.compatTag === 'tome' && !isTome) return false;
-        }
-
-        // Melee sub-class rules
-        if (group === 'melee') {
-          if (m.compatTag === 'glaive' && wpn?.stanceTag !== 'GLAIVES_STANCE') return false;
-        }
-
-        return true;
-      })
+      .filter((m) =>
+        this._isModEquippable(m, { group, kind, target, wpn, wpnTags, installedIds, installedConflicts })
+      )
       .filter((m) => {
         if (!q) return true;
         return (
@@ -679,27 +769,22 @@ export class BuildSimulatorView {
         );
       })
       .sort((a, b) => {
-        const rarityRank = { legendary: 1, rare: 2, uncommon: 3, common: 4 };
-        const rr = (rarityRank[a.rarityId] || 5) - (rarityRank[b.rarityId] || 5);
-        if (rr !== 0) return rr;
+        const sr = (styleOrder[a.cardStyle] || 99) - (styleOrder[b.cardStyle] || 99);
+        if (sr !== 0) return sr;
         return a.nameTc.localeCompare(b.nameTc, 'zh-Hant');
       });
 
     if (filtered.length === 0) {
-      this.pickerGridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;">找不到符合條件的相容 MOD</div>`;
+      this.pickerGridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;">找不到符合條件的可裝備 MOD</div>`;
       return;
     }
 
     const frag = document.createDocumentFragment();
-    filtered.slice(0, 90).forEach((mod) => {
+    filtered.slice(0, 120).forEach((mod) => {
       const card = createModCardElement(mod, {
         rank: mod.maxRank,
         compact: true,
         onClick: () => {
-          if (installedIds.has(mod.id)) {
-            this.onToast?.(`「${mod.nameTc}」已安裝於配置中`);
-            return;
-          }
           const payload = { modId: mod.id, rank: mod.maxRank };
           if (kind === 'special') this.state.slots.special = payload;
           else if (kind === 'exilus') this.state.slots.exilus = payload;
@@ -711,10 +796,11 @@ export class BuildSimulatorView {
           this.renderAll();
         },
       });
-      if (installedIds.has(mod.id)) card.classList.add('already-installed');
       frag.appendChild(card);
     });
-    this.pickerGridEl.appendChild(frag);
+
+    this.pickerGridEl.replaceChildren(frag);
+    this.pickerGridEl.scrollTop = savedScrollTop;
   }
 
   exportPureIdPayload() {
@@ -762,7 +848,7 @@ export class BuildSimulatorView {
     this.state.notes = payload.notes || '';
     if (this.titleInputEl) this.titleInputEl.value = this.state.title;
     if (this.notesInputEl) this.notesInputEl.value = this.state.notes;
-    this.renderAll();
+    this.renderAll({ resetPickerScroll: true });
   }
 
   copyShareLink() {

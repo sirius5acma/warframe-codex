@@ -1,5 +1,5 @@
 import { dataStore, ENTITY_TYPE_LABELS } from '../core/data-store.js';
-import { createModCardElement, createArcaneCardElement } from './mod-card.js';
+import { createModCardElement, createArcaneCardElement } from './mod-card.js?v=20261213-p0b';
 
 /**
  * Global Omnibox Search + Pure-ID Catalog Browse Drawer (Warframes / Weapons / Relics / Mods / Arcanes)
@@ -179,8 +179,12 @@ export class CatalogAndOmniboxController {
           { id: 'other', label: '同伴／其他' },
         ],
         secondary: [
-          { id: 'all', label: '所有稀有度' },
-          { id: 'legendary', label: 'Prime / 傳奇' },
+          { id: 'all', label: '所有卡面' },
+          { id: 'archon', label: '執政官' },
+          { id: 'umbra', label: '暗影' },
+          { id: 'primed', label: 'Prime 白金' },
+          { id: 'galvanized', label: '激昂' },
+          { id: 'amalgam', label: '並合' },
           { id: 'rare', label: '稀有（金）' },
           { id: 'uncommon', label: '罕見（銀）' },
           { id: 'common', label: '常見（銅）' },
@@ -247,7 +251,7 @@ export class CatalogAndOmniboxController {
         if (this.secondaryFilter !== 'all' && item.statusId !== this.secondaryFilter) return false;
       } else if (this.activeCatalog === 'mods') {
         if (this.primaryFilter !== 'all' && item.slotGroup !== this.primaryFilter) return false;
-        if (this.secondaryFilter !== 'all' && item.rarityId !== this.secondaryFilter) return false;
+        if (this.secondaryFilter !== 'all' && (item.cardStyle || item.rarityId) !== this.secondaryFilter) return false;
       } else if (this.activeCatalog === 'arcanes') {
         if (this.primaryFilter !== 'all' && item.slotGroup !== this.primaryFilter) return false;
       }
@@ -257,7 +261,8 @@ export class CatalogAndOmniboxController {
         (item.nameTc || '').toLowerCase().includes(q) ||
         (item.nameEn || '').toLowerCase().includes(q) ||
         (item.typeTc || '').toLowerCase().includes(q) ||
-        (item.compatName || '').toLowerCase().includes(q);
+        (item.compatName || '').toLowerCase().includes(q) ||
+        (item.compatNameTc || '').toLowerCase().includes(q);
       if (baseMatch) return true;
       if ((this.activeCatalog === 'mods' || this.activeCatalog === 'arcanes') && Array.isArray(item.statsMaxTc)) {
         return item.statsMaxTc.join(' ').toLowerCase().includes(q);
@@ -269,10 +274,21 @@ export class CatalogAndOmniboxController {
     });
 
     if (this.activeCatalog === 'mods') {
-      const rarityRank = { legendary: 1, rare: 2, uncommon: 3, common: 4 };
+      const styleOrder = {
+        archon: 1,
+        umbra: 2,
+        primed: 3,
+        kinbound: 4,
+        galvanized: 5,
+        amalgam: 6,
+        tome: 7,
+        rare: 8,
+        uncommon: 9,
+        common: 10,
+      };
       filtered.sort((a, b) => {
-        const rr = (rarityRank[a.rarityId] || 5) - (rarityRank[b.rarityId] || 5);
-        if (rr !== 0) return rr;
+        const sr = (styleOrder[a.cardStyle || a.rarityId] || 99) - (styleOrder[b.cardStyle || b.rarityId] || 99);
+        if (sr !== 0) return sr;
         return (a.nameTc || '').localeCompare(b.nameTc || '', 'zh-Hant');
       });
     } else if (this.activeCatalog === 'arcanes') {

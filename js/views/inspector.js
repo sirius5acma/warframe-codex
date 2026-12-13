@@ -1,6 +1,6 @@
 import { dataStore, ENTITY_TYPE_LABELS, EDGE_REL_LABELS } from '../core/data-store.js';
 import { FACTION_COLORS, resolvePlanetEmblemKey, getFactionSvgMarkup, getMissionIconSvg } from './icons.js';
-import { POLARITY_LABELS, getPolaritySvg, createModCardElement, createArcaneCardElement } from './mod-card.js';
+import { POLARITY_LABELS, getPolaritySvg, createModCardElement, createArcaneCardElement } from './mod-card.js?v=20261213-p0b';
 
 const REFINEMENT_TABS = [
   { id: 'intact', label: '完整' },

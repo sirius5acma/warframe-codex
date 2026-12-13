@@ -1,10 +1,10 @@
 /**
  * Pure-ID Mods & Arcanes Builder
- * - Uses official DE Traditional Chinese translations via WFCD i18n/tc.json (keyed strictly by uniqueName)
- *   plus Public Export Plus ExportUpgrades.json + dict.tc.json
- * - Uses official ExportUpgrades.isUtility for complete Warframe & Weapon Exilus coverage (#02)
- * - Preserves official compatibilityTags for exact Melee Stance weapon-class matching (#03)
- * - Detects specific Warframe/Weapon augment & Exilus compat so gear-locked mods only show on matching gear
+ * - Official DE Traditional Chinese translations via WFCD i18n/tc.json + ExportUpgrades.json + dict.tc.json
+ * - Official ExportUpgrades.isUtility for complete Warframe & Weapon Exilus coverage (#02)
+ * - Official compatibilityTags, incompatibilityTags, compatibleItems & conflictGroup for 100% game-accurate
+ *   equippable-only filtering (#03 & #11)
+ * - Authentic cardStyle classification (common / uncommon / rare / primed / umbra / archon / galvanized / amalgam / tome / kinbound)
  */
 
 const EXCLUDED_MOD_TYPES = new Set([
@@ -42,7 +42,10 @@ const COMPAT_NAME_TC = {
   TOME: '魔典',
   MELEE: '近戰',
   STANCE: '架式',
-  CLAWS: '利爪',
+  CLAWS: '同伴利爪',
+  'KAVAT CLAWS': '庫娃利爪',
+  'KUBROW CLAWS': '庫狛利爪',
+  'HELMINTH CLAWS': 'Helminth 利爪',
   'THROWN MELEE': '戰刃',
   DAGGER: '匕首',
   DAGGERS: '匕首',
@@ -91,7 +94,6 @@ const COMPAT_NAME_TC = {
   ANY: '通用',
 };
 
-// Generic DE ExportUpgrades.compat base class tails (NOT locked to a single named Warframe/Weapon)
 const GENERIC_COMPAT_TAILS = new Set([
   'PlayerPowerSuit',
   'LotusLongGun',
@@ -107,6 +109,7 @@ const GENERIC_COMPAT_TAILS = new Set([
   'PlayerMeleeWeapon',
   'LotusGlaiveWeaponBase',
   'LotusDualDagger',
+  'LotusDagger',
   'LotusBeamWeapon',
   'LotusCrossbow',
 ]);
@@ -129,16 +132,60 @@ const GENERIC_COMPAT_NAMES_UPPER = new Set([
   'TOME',
   'MELEE',
   'THROWN MELEE',
-  'CLAWS',
   'DAGGER',
   'DAGGERS',
+  'DUAL DAGGERS',
+  'POLEARMS',
+  'WHIPS',
   'SWORDS',
   'HEAVY BLADE',
   'STANCE',
   'ANY',
 ]);
 
-// Fallback translations ONLY for the ~4 Nightwave augments absent from upstream i18n/tc.json
+// Explicit DE mutually-exclusive MOD families (cannot be equipped simultaneously on the same item)
+const EXPLICIT_CONFLICT_GROUPS = {
+  'steel fiber': 'warframe::fiber',
+  'umbral fiber': 'warframe::fiber',
+  'precision intensify': 'warframe::intensify',
+  'split chamber': 'primary::rifle_multishot',
+  'galvanized chamber': 'primary::rifle_multishot',
+  "hell's chamber": 'primary::shotgun_multishot',
+  'galvanized hell': 'primary::shotgun_multishot',
+  'barrel diffusion': 'secondary::pistol_multishot',
+  'amalgam barrel diffusion': 'secondary::pistol_multishot',
+  'galvanized diffusion': 'secondary::pistol_multishot',
+  'point strike': 'primary::rifle_crit_chance',
+  'critical delay': 'primary::rifle_crit_chance',
+  'blunderbuss': 'primary::shotgun_crit_chance',
+  'critical deceleration': 'primary::shotgun_crit_chance',
+  'pistol gambit': 'secondary::pistol_crit_chance',
+  'primed pistol gambit': 'secondary::pistol_crit_chance',
+  'creeping bullseye': 'secondary::pistol_crit_chance',
+  'pressure point': 'melee::pressure_point',
+  'primed pressure point': 'melee::pressure_point',
+  'sacrificial pressure': 'melee::pressure_point',
+  'true steel': 'melee::true_steel',
+  'sacrificial steel': 'melee::true_steel',
+  'galvanized steel': 'melee::true_steel',
+  'reflex coil': 'melee::reflex_coil',
+  'galvanized reflex': 'melee::reflex_coil',
+  'melee elementalist': 'melee::elementalist',
+  'galvanized elementalist': 'melee::elementalist',
+  'argon scope': 'primary::rifle_aim_crit',
+  'galvanized scope': 'primary::rifle_aim_crit',
+  'hydraulic crosshairs': 'secondary::pistol_aim_crit',
+  'galvanized crosshairs': 'secondary::pistol_aim_crit',
+  'fatal acceleration': 'primary::shotgun_velocity',
+  'galvanized acceleration': 'primary::shotgun_velocity',
+  'rifle aptitude': 'primary::rifle_status',
+  'galvanized aptitude': 'primary::rifle_status',
+  'shotgun savvy': 'primary::shotgun_status',
+  'galvanized savvy': 'primary::shotgun_status',
+  'sure shot': 'secondary::pistol_status',
+  'galvanized shot': 'secondary::pistol_status',
+};
+
 const FALLBACK_PHRASES = [
   [/If (\d+) pellets are headshots, increase Reload Speed by \+(\d+)% for (\d+)s\.?/gi, '若 $1 發彈丸命中頭部，裝填速度提高 +$2%，持續 $3 秒。'],
   [/Headshots on Eximus enemies increase Secondary Damage by \+(\d+)% for (\d+) secs?\.?/gi, '爆頭命中卓越者敵人時，次要武器傷害提高 +$1%，持續 $2 秒。'],
@@ -215,6 +262,34 @@ function translateCompatName(compatName, slotKind, slotGroup, i18n) {
   return raw;
 }
 
+/**
+ * Determines authentic in-game Warframe MOD card frame style.
+ */
+function resolveCardStyle(mod, rarityId, polarityId, compatTag) {
+  const en = String(mod.name || '');
+  if (/\bArchon\b/i.test(en)) return 'archon';
+  if (/\b(Umbral|Sacrificial)\b/i.test(en) || polarityId === 'umbra') return 'umbra';
+  if (/\bGalvanized\b/i.test(en)) return 'galvanized';
+  if (/\bAmalgam\b/i.test(en)) return 'amalgam';
+  if (compatTag === 'tome') return 'tome';
+  if (/\bKinbound\b/i.test(en)) return 'kinbound';
+  if (rarityId === 'legendary' || /\bPrimed\b/i.test(en)) return 'primed';
+  return rarityId || 'common';
+}
+
+/**
+ * Computes canonical mutual-exclusion family key (so e.g. Flow / Primed Flow / Archon Flow cannot stack).
+ */
+function computeConflictGroup(modNameEn, slotGroup) {
+  const lower = String(modNameEn || '').trim().toLowerCase();
+  if (!lower) return null;
+  if (EXPLICIT_CONFLICT_GROUPS[lower]) return EXPLICIT_CONFLICT_GROUPS[lower];
+  const stripped = lower
+    .replace(/^(primed|archon|umbral|sacrificial|galvanized|amalgam|flawed|kinbound)\s+/i, '')
+    .trim();
+  return `${slotGroup}::${stripped}`;
+}
+
 function classifyModSlot(mod, exp, isExilus) {
   const compatRaw = String(exp?.compatName || mod.compatName || '').trim();
   const compat = compatRaw.toUpperCase();
@@ -229,16 +304,30 @@ function classifyModSlot(mod, exp, isExilus) {
     return { slotGroup: 'melee', slotKind: 'stance', compatTag: 'stance', specificCompatEn: null };
   }
 
-  // Catch Parazon / Melee mods accidentally tagged under Warframe Mod by WFCD
+  // Strictly route Companion Beast Claws & Parazon mods OUT of Warframe/Melee!
   if (expCompatTail === 'TnHackingDeviceWeapon' || compat === 'PARAZON') {
     return { slotGroup: 'other', slotKind: 'normal', compatTag: 'parazon', specificCompatEn: null };
   }
-  if (expCompatTail === 'PlayerMeleeWeapon' || expCompatTail === 'LotusGlaiveWeaponBase') {
-    const tag = expCompatTail === 'LotusGlaiveWeaponBase' || compat === 'THROWN MELEE' ? 'glaive' : 'melee';
-    return { slotGroup: 'melee', slotKind: isExilus ? 'exilus' : 'normal', compatTag: tag, specificCompatEn: null };
+  if (
+    expCompatTail.includes('PetMeleeWeapon') ||
+    expCompatTail.includes('PetWeapon') ||
+    compat === 'CLAWS' ||
+    compat.endsWith(' CLAWS')
+  ) {
+    return { slotGroup: 'other', slotKind: 'normal', compatTag: 'beast_claws', specificCompatEn: null };
   }
 
-  // Determine whether this mod is locked to a specific named Warframe or Weapon (e.g. "Zephyr", "Rubico", "Ack & Brunt")
+  // Exact Melee sub-class base paths
+  if (expCompatTail === 'LotusGlaiveWeaponBase' || compat === 'THROWN MELEE') {
+    return { slotGroup: 'melee', slotKind: isExilus ? 'exilus' : 'normal', compatTag: 'glaive', specificCompatEn: null };
+  }
+  if (expCompatTail === 'LotusDagger' || compat === 'DAGGERS' || compat === 'DAGGER') {
+    return { slotGroup: 'melee', slotKind: isExilus ? 'exilus' : 'normal', compatTag: 'dagger', specificCompatEn: null };
+  }
+  if (expCompatTail === 'PlayerMeleeWeapon') {
+    return { slotGroup: 'melee', slotKind: isExilus ? 'exilus' : 'normal', compatTag: 'melee', specificCompatEn: null };
+  }
+
   const isSpecific =
     Boolean(compatRaw) &&
     !GENERIC_COMPAT_NAMES_UPPER.has(compat) &&
@@ -268,6 +357,7 @@ function classifyModSlot(mod, exp, isExilus) {
   ) {
     let tag = 'rifle';
     if (compat === 'PRIMARY' || expCompatTail === 'LotusLongGun' || compat === 'UNIQUE') tag = 'primary_any';
+    else if (compat === 'SNIPER' && (exp?.compatibilityTags || []).includes('LAUNCHER_AMMO')) tag = 'primary_any';
     else if (compat === 'SNIPER' || expCompatTail === 'LotusSniperRifle') tag = 'sniper';
     else if (compat === 'BOW' || expCompatTail === 'LotusBow') tag = 'bow';
     else if (compat === 'SHOTGUN') tag = 'shotgun';
@@ -294,9 +384,9 @@ function classifyModSlot(mod, exp, isExilus) {
   if (
     type === 'Melee Mod' ||
     exp?.type === 'MELEE' ||
-    ['MELEE', 'CLAWS', 'THROWN MELEE', 'DAGGER', 'SWORDS', 'HEAVY BLADE'].includes(compat)
+    ['MELEE', 'THROWN MELEE', 'DAGGER', 'DAGGERS', 'DUAL DAGGERS', 'POLEARMS', 'WHIPS', 'SWORDS', 'HEAVY BLADE'].includes(compat)
   ) {
-    const tag = compat === 'THROWN MELEE' ? 'glaive' : 'melee';
+    const tag = compat === 'THROWN MELEE' ? 'glaive' : compat === 'DAGGERS' || compat === 'DAGGER' ? 'dagger' : 'melee';
     return {
       slotGroup: 'melee',
       slotKind: isExilus ? 'exilus' : 'normal',
@@ -339,7 +429,6 @@ export function buildModsAndArcanes({ wfcdMods, wfcdArcanes, wfcdI18nTc, exportU
   const arcanesIndex = {};
   const i18nTc = wfcdI18nTc || {};
 
-  // 1. Build Mods Index — sort by fusionLimit desc so real full-rank mods always win over flawed variants
   const sortedMods = [...(wfcdMods || [])].sort(
     (a, b) => Number(b.fusionLimit || 0) - Number(a.fusionLimit || 0)
   );
@@ -360,7 +449,6 @@ export function buildModsAndArcanes({ wfcdMods, wfcdArcanes, wfcdI18nTc, exportU
     const tcEntry = i18nTc[mod.uniqueName] || null;
     const exp = exportUpgrades?.[mod.uniqueName] || null;
 
-    // Official DE ExportUpgrades.isUtility covers ALL Warframe AND Weapon Exilus mods!
     const isExilus = Boolean(mod.isExilus || exp?.isUtility);
 
     const nameTc =
@@ -378,11 +466,14 @@ export function buildModsAndArcanes({ wfcdMods, wfcdArcanes, wfcdI18nTc, exportU
     const baseDrain = Math.abs(Number(mod.baseDrain ?? exp?.baseDrain ?? 0));
     const polarityId = (mod.polarity || 'none').toLowerCase();
     const rarityId = (mod.rarity || exp?.rarity || 'common').toLowerCase();
+    const cardStyle = resolveCardStyle(mod, rarityId, polarityId, compatTag);
     const compatNameRaw = exp?.compatName || mod.compatName || '';
     const compatNameTc = translateCompatName(compatNameRaw, slotKind, slotGroup, i18n);
     const compatibilityTags = Array.isArray(exp?.compatibilityTags) ? exp.compatibilityTags : [];
+    const incompatibilityTags = Array.isArray(exp?.incompatibilityTags) ? exp.incompatibilityTags : [];
+    const compatibleItems = Array.isArray(exp?.compatibleItems) && exp.compatibleItems.length > 0 ? exp.compatibleItems : null;
+    const conflictGroup = computeConflictGroup(mod.name, slotGroup);
 
-    // Prefer 100% official DE Traditional Chinese levelStats from i18n/tc.json!
     let rankStatsTc = [];
     if (Array.isArray(tcEntry?.levelStats) && tcEntry.levelStats.length > 0) {
       rankStatsTc = tcEntry.levelStats.map((lv) =>
@@ -413,9 +504,13 @@ export function buildModsAndArcanes({ wfcdMods, wfcdArcanes, wfcdI18nTc, exportU
       compatNameTc,
       specificCompatEn,
       compatibilityTags,
+      incompatibilityTags,
+      compatibleItems,
+      conflictGroup,
       isExilus,
       polarityId,
       rarityId,
+      cardStyle,
       baseDrain,
       maxRank,
       imageName: mod.imageName || null,

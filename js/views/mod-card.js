@@ -1,9 +1,10 @@
 /**
  * 100% Traditional Chinese Dynamic Warframe MOD & Arcane Card Renderer
  * - Authentic vertical portrait Warframe MOD card proportions
+ * - Distinct authentic in-game card styles:
+ *   Common (銅) / Uncommon (銀) / Rare (金) / Primed (白金) / Umbra (暗影黑金) /
+ *   Archon (執政官紅金) / Galvanized (激昂冷鋼) / Amalgam (並合紫羅蘭) / Tome (魔典青銅) / Kinbound (胞絆)
  * - Official Warframe Polarity symbols (extracted from game assets ./assets/images/polarities/*.png)
- *   rendered via CSS mask so they inherit live match/mismatch/neutral colors cleanly
- * - Official textless illustration artwork + rarity frames + glowing rank pips
  */
 
 export const POLARITY_LABELS = {
@@ -17,6 +18,16 @@ export const POLARITY_LABELS = {
   umbra: 'Umbra（暗影）',
   universal: '萬用極性',
   aura: '萬用光環',
+};
+
+const CARD_STYLE_BADGES = {
+  primed: 'PRIME',
+  umbra: '暗影',
+  archon: '執政官',
+  galvanized: '激昂',
+  amalgam: '並合',
+  tome: '魔典',
+  kinbound: '胞絆',
 };
 
 const VALID_POLARITY_ICONS = new Set([
@@ -33,20 +44,12 @@ const VALID_POLARITY_ICONS = new Set([
 
 export const POLARITY_CYCLE = ['none', 'madurai', 'vazarin', 'naramon', 'zenurik', 'umbra', 'universal'];
 
-/**
- * Returns an official Warframe Polarity glyph using CSS mask-image on the genuine game asset PNG,
- * inheriting `currentColor` cleanly (white / match green / mismatch red / cyan).
- */
 export function getPolaritySvg(polarityId, size = 16) {
   const p = (polarityId || 'none').toLowerCase();
   if (!VALID_POLARITY_ICONS.has(p)) return '';
   return `<span class="wf-pol-icon pol-${p}" style="width:${size}px;height:${size}px;" aria-hidden="true"></span>`;
 }
 
-/**
- * Calculates effective Mod capacity drain (or bonus for Aura/Stance).
- * Returns { value, matchState: 'match' | 'mismatch' | 'neutral', isBonus }
- */
 export function computeEffectiveDrain(mod, rank, slotPolarity = 'none', isBonusSlot = false) {
   const safeRank = Math.max(0, Math.min(mod.maxRank || 0, rank ?? mod.maxRank ?? 0));
   const rawDrain = (mod.baseDrain || 0) + safeRank;
@@ -70,9 +73,19 @@ export function computeEffectiveDrain(mod, rank, slotPolarity = 'none', isBonusS
   return { value: rawDrain, matchState: 'neutral', isBonus: false };
 }
 
-/**
- * Renders an authentic vertical portrait Traditional Chinese Warframe MOD Card element.
- */
+function getEffectiveCardStyle(mod) {
+  if (mod.cardStyle) return mod.cardStyle;
+  const en = String(mod.nameEn || '');
+  if (/\bArchon\b/i.test(en)) return 'archon';
+  if (mod.polarityId === 'umbra' || /\b(Umbral|Sacrificial)\b/i.test(en)) return 'umbra';
+  if (/\bGalvanized\b/i.test(en)) return 'galvanized';
+  if (/\bAmalgam\b/i.test(en)) return 'amalgam';
+  if (mod.compatTag === 'tome') return 'tome';
+  if (/\bKinbound\b/i.test(en)) return 'kinbound';
+  if (mod.rarityId === 'legendary' || /\bPrimed\b/i.test(en)) return 'primed';
+  return mod.rarityId || 'common';
+}
+
 export function createModCardElement(
   mod,
   {
@@ -90,11 +103,11 @@ export function createModCardElement(
   const safeRank = Math.max(0, Math.min(mod.maxRank || 0, rank));
   const drainInfo = computeEffectiveDrain(mod, safeRank, slotPolarity, isBonusSlot);
   const stats = mod.rankStatsTc?.[safeRank] || mod.statsMaxTc || [];
-  const isUmbra = mod.polarityId === 'umbra' || (mod.nameEn || '').toLowerCase().includes('umbral');
-  const rarityClass = isUmbra ? 'rarity-umbra' : `rarity-${mod.rarityId || 'common'}`;
+  const styleKey = getEffectiveCardStyle(mod);
+  const styleBadge = CARD_STYLE_BADGES[styleKey] || '';
 
   const card = document.createElement('div');
-  card.className = `wf-mod-card ${rarityClass}${compact ? ' compact' : ''}`;
+  card.className = `wf-mod-card style-${styleKey}${compact ? ' compact' : ''}`;
   card.dataset.modId = mod.id;
 
   const imgUrl = mod.imageName ? `https://cdn.warframestat.us/img/${mod.imageName}` : '';
@@ -115,11 +128,14 @@ export function createModCardElement(
     <div class="mod-card-art-wrap">
       ${imgUrl ? `<img class="mod-card-art" src="${imgUrl}" alt="${mod.nameTc}" loading="lazy" onerror="this.style.display='none'" />` : ''}
       <div class="mod-card-art-fade"></div>
+      <div class="mod-card-badges-left">
+        ${styleBadge ? `<span class="mod-variant-tag tag-${styleKey}">${styleBadge}</span>` : ''}
+        ${mod.isExilus ? `<span class="mod-exilus-tag" title="可安裝於特殊功能槽">特殊</span>` : ''}
+      </div>
       <div class="mod-drain-badge ${drainClass}" title="容量消耗與極性：${POLARITY_LABELS[mod.polarityId] || mod.polarityId}">
         <span class="mod-drain-num">${drainPrefix}${drainInfo.value}</span>
         ${polIcon ? `<span class="mod-drain-pol">${polIcon}</span>` : ''}
       </div>
-      ${mod.isExilus ? `<span class="mod-exilus-tag" title="可安裝於特殊功能槽">特殊</span>` : ''}
       ${onRemove ? `<button type="button" class="mod-card-remove" title="卸下此 MOD">✕</button>` : ''}
     </div>
 
@@ -170,9 +186,6 @@ export function createModCardElement(
   return card;
 }
 
-/**
- * Renders a 100% Traditional Chinese Arcane Card element.
- */
 export function createArcaneCardElement(
   arcane,
   { rank = arcane.maxRank, onRemove = null, onInspectSource = null, onClick = null } = {}

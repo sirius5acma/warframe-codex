@@ -1,5 +1,9 @@
 /* ============================================================================
    100% Traditional Chinese Vertical Portrait Warframe MOD Card & Build Simulator
+   - Distinct authentic in-game card themes:
+     Common (銅) / Uncommon (銀) / Rare (金) / Primed (白金) / Umbra (暗影黑金) /
+     Archon (執政官紅金) / Galvanized (激昂冷鋼) / Amalgam (並合紫羅蘭) / Tome (魔典青銅)
+   - Zero vertical jump on hover/click (#12)
 ============================================================================ */
 
 /* Official Warframe Polarity Glyph Mask (inherits currentColor cleanly) */
@@ -35,9 +39,9 @@
   overflow: hidden;
   background: linear-gradient(180deg, #131c2e 0%, #090e1a 60%, #060912 100%);
   border: 2px solid #9ca3af;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.68), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   cursor: pointer;
-  transition: transform 0.18s var(--ease-wf), box-shadow 0.18s ease, border-color 0.18s ease;
+  transition: box-shadow 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
   min-height: 298px;
 }
 
@@ -45,31 +49,110 @@
   min-height: 256px;
 }
 
+/* Smooth luminous highlight on hover — NO translateY jump (#12) */
 .wf-mod-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.82), 0 0 14px rgba(110, 231, 249, 0.18);
+  filter: brightness(1.07);
+  box-shadow: 0 0 0 1px var(--mod-accent, #6ee7f9), 0 10px 26px rgba(0, 0, 0, 0.85), 0 0 18px var(--mod-glow, rgba(110, 231, 249, 0.28));
 }
 
-.wf-mod-card.already-installed {
-  opacity: 0.45;
-  filter: grayscale(0.45);
+/* ============================================================================
+   Distinct Authentic Warframe Card Frame Themes
+============================================================================ */
+
+/* 1. 常見 Common — Bronze 銅卡 */
+.wf-mod-card.style-common {
+  border-color: #b87342;
+  --mod-accent: #e4a672;
+  --mod-bar: rgba(184, 115, 66, 0.42);
+  --mod-glow: rgba(184, 115, 66, 0.3);
+  background: linear-gradient(180deg, #1d1510 0%, #110c09 62%, #0a0705 100%);
 }
 
-/* Authentic Rarity Borders & Accents */
-.wf-mod-card.rarity-common    { border-color: #c8864c; --mod-accent: #e8b078; --mod-bar: rgba(200, 134, 76, 0.35); }
-.wf-mod-card.rarity-uncommon  { border-color: #cbd5e1; --mod-accent: #eef2f6; --mod-bar: rgba(203, 213, 225, 0.3); }
-.wf-mod-card.rarity-rare      { border-color: #eab308; --mod-accent: #fde047; --mod-bar: rgba(234, 179, 8, 0.35); }
-.wf-mod-card.rarity-legendary {
-  border-color: #f1f5f9;
+/* 2. 罕見 Uncommon — Silver 銀卡 */
+.wf-mod-card.style-uncommon {
+  border-color: #94a3b8;
+  --mod-accent: #e2e8f0;
+  --mod-bar: rgba(148, 163, 184, 0.36);
+  --mod-glow: rgba(148, 163, 184, 0.28);
+  background: linear-gradient(180deg, #161d28 0%, #0d121a 62%, #080b11 100%);
+}
+
+/* 3. 稀有 Rare — Orokin Gold 金卡 */
+.wf-mod-card.style-rare {
+  border-color: #d4a017;
+  --mod-accent: #fde047;
+  --mod-bar: rgba(212, 160, 23, 0.45);
+  --mod-glow: rgba(234, 179, 8, 0.32);
+  background: linear-gradient(180deg, #1f1a0d 0%, #120f08 62%, #0a0804 100%);
+}
+
+/* 4. P 版傳奇 Primed — Luminous Platinum 白金卡 */
+.wf-mod-card.style-primed {
+  border-color: #e2e8f0;
   --mod-accent: #ffffff;
-  --mod-bar: rgba(241, 245, 249, 0.45);
-  box-shadow: 0 0 18px rgba(226, 232, 240, 0.28), 0 8px 22px rgba(0, 0, 0, 0.7);
+  --mod-bar: rgba(226, 232, 240, 0.55);
+  --mod-glow: rgba(224, 242, 254, 0.45);
+  background: linear-gradient(180deg, #252c38 0%, #141923 58%, #0a0d14 100%);
+  box-shadow: 0 0 14px rgba(226, 240, 255, 0.22), 0 8px 22px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
-.wf-mod-card.rarity-umbra {
-  border-color: #f59e0b;
-  --mod-accent: #fcd34d;
-  --mod-bar: rgba(245, 158, 11, 0.45);
-  background: linear-gradient(180deg, #211b11 0%, #0d0a07 65%, #070604 100%);
+
+/* 5. 暗影／犧牲 Umbral & Sacrificial — Obsidian Gold 暗影黑金卡 */
+.wf-mod-card.style-umbra {
+  border-color: #d97706;
+  --mod-accent: #fbbf24;
+  --mod-bar: rgba(217, 119, 6, 0.6);
+  --mod-glow: rgba(245, 158, 11, 0.45);
+  background: linear-gradient(180deg, #261c0c 0%, #110c05 56%, #070502 100%);
+  box-shadow: 0 0 16px rgba(217, 119, 6, 0.28), 0 8px 22px rgba(0, 0, 0, 0.8), inset 0 0 12px rgba(245, 158, 11, 0.14);
+}
+
+/* 6. 執政官 Archon — Narmer Crimson & Molten Amber 紅金卡 */
+.wf-mod-card.style-archon {
+  border-color: #ea580c;
+  --mod-accent: #fdba74;
+  --mod-bar: rgba(239, 68, 68, 0.58);
+  --mod-glow: rgba(234, 88, 12, 0.48);
+  background: linear-gradient(180deg, #321010 0%, #1b0909 55%, #0e0404 100%);
+  box-shadow: 0 0 16px rgba(220, 38, 38, 0.32), 0 8px 22px rgba(0, 0, 0, 0.8), inset 0 0 14px rgba(249, 115, 22, 0.16);
+}
+
+/* 7. 激昂 Galvanized — Arbitrations Metallic Gunmetal-Cyan 冷鋼鉻銀卡 */
+.wf-mod-card.style-galvanized {
+  border-color: #38bdf8;
+  --mod-accent: #bae6fd;
+  --mod-bar: rgba(56, 189, 248, 0.55);
+  --mod-glow: rgba(56, 189, 248, 0.42);
+  background: linear-gradient(180deg, #132638 0%, #0b1623 58%, #060c14 100%);
+  box-shadow: 0 0 15px rgba(56, 189, 248, 0.24), 0 8px 22px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(186, 230, 253, 0.35);
+}
+
+/* 8. 並合 Amalgam — Sentient-Corpus Violet-Amethyst 紫羅蘭卡 */
+.wf-mod-card.style-amalgam {
+  border-color: #a855f7;
+  --mod-accent: #e9d5ff;
+  --mod-bar: rgba(168, 85, 247, 0.55);
+  --mod-glow: rgba(192, 132, 252, 0.45);
+  background: linear-gradient(180deg, #251338 0%, #140a21 58%, #0a0511 100%);
+  box-shadow: 0 0 15px rgba(168, 85, 247, 0.28), 0 8px 22px rgba(0, 0, 0, 0.78), inset 0 0 12px rgba(192, 132, 252, 0.15);
+}
+
+/* 9. 魔典 Tome — Entrati Sanctuary Teal-Brass 魔典青銅卡 */
+.wf-mod-card.style-tome {
+  border-color: #14b8a6;
+  --mod-accent: #99f6e4;
+  --mod-bar: rgba(20, 184, 166, 0.52);
+  --mod-glow: rgba(45, 212, 191, 0.4);
+  background: linear-gradient(180deg, #0f292a 0%, #08181a 58%, #040d0e 100%);
+  box-shadow: 0 0 14px rgba(20, 184, 166, 0.26), 0 8px 22px rgba(0, 0, 0, 0.78);
+}
+
+/* 10. 胞絆 Kinbound — Crimson-Platinum 緋紅白金卡 */
+.wf-mod-card.style-kinbound {
+  border-color: #f43f5e;
+  --mod-accent: #fecdd3;
+  --mod-bar: rgba(244, 63, 94, 0.55);
+  --mod-glow: rgba(251, 113, 133, 0.42);
+  background: linear-gradient(180deg, #2e111b 0%, #180910 58%, #0c0408 100%);
 }
 
 /* Tall Portrait Illustration Window so MOD artwork is clear & recognizable */
@@ -81,7 +164,7 @@
   background: radial-gradient(circle at 50% 40%, #152238 0%, #080d18 100%);
   overflow: hidden;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--mod-bar, rgba(255, 255, 255, 0.16));
+  border-bottom: 1.5px solid var(--mod-bar, rgba(255, 255, 255, 0.16));
 }
 
 .wf-mod-card.compact .mod-card-art-wrap {
@@ -101,6 +184,46 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, rgba(6, 9, 19, 0.08) 0%, rgba(6, 9, 19, 0.05) 55%, rgba(9, 14, 26, 0.88) 100%);
+}
+
+.mod-card-badges-left {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.mod-variant-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(6, 10, 20, 0.88);
+  border: 1px solid currentColor;
+  line-height: 1.2;
+}
+
+.mod-variant-tag.tag-primed     { color: #f8fafc; border-color: #cbd5e1; background: rgba(30, 41, 59, 0.88); }
+.mod-variant-tag.tag-umbra      { color: #fcd34d; border-color: #d97706; background: rgba(42, 26, 5, 0.92); }
+.mod-variant-tag.tag-archon     { color: #fdba74; border-color: #ef4444; background: rgba(69, 10, 10, 0.92); }
+.mod-variant-tag.tag-galvanized { color: #7dd3fc; border-color: #38bdf8; background: rgba(12, 36, 56, 0.92); }
+.mod-variant-tag.tag-amalgam    { color: #e9d5ff; border-color: #a855f7; background: rgba(46, 16, 70, 0.92); }
+.mod-variant-tag.tag-tome       { color: #99f6e4; border-color: #14b8a6; background: rgba(11, 44, 44, 0.92); }
+.mod-variant-tag.tag-kinbound   { color: #fecdd3; border-color: #f43f5e; background: rgba(58, 12, 24, 0.92); }
+
+.mod-exilus-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  background: rgba(14, 116, 144, 0.82);
+  border: 1px solid rgba(110, 231, 249, 0.65);
+  color: #ecfeff;
+  border-radius: 3px;
+  line-height: 1.2;
 }
 
 .mod-drain-badge {
@@ -129,19 +252,6 @@
 
 .mod-drain-badge.drain-match    { color: #4ade80; border-color: #4ade80; }
 .mod-drain-badge.drain-mismatch { color: #f87171; border-color: #f87171; }
-
-.mod-exilus-tag {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 2px 6px;
-  background: rgba(14, 116, 144, 0.72);
-  border: 1px solid rgba(110, 231, 249, 0.65);
-  color: #ecfeff;
-  border-radius: 3px;
-}
 
 .mod-card-remove {
   position: absolute;
@@ -193,13 +303,10 @@
   font-size: 11.5px;
   line-height: 1.42;
   color: #e2edf9;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .wf-mod-card.compact .mod-card-stats {
@@ -292,7 +399,7 @@
   color: #fff;
 }
 
-/* --- Dynamic Arcane Card --- */
+/* --- Dynamic Arcane Card (Zero vertical jump on hover) --- */
 .wf-arcane-card {
   padding: 10px 11px;
   background: linear-gradient(135deg, rgba(28, 18, 42, 0.92), rgba(10, 15, 28, 0.95));
@@ -302,16 +409,13 @@
   flex-direction: column;
   gap: 6px;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
 }
 
 .wf-arcane-card:hover {
   border-color: #f0abfc;
-  transform: translateY(-2px);
-}
-
-.wf-arcane-card.already-installed {
-  opacity: 0.45;
+  filter: brightness(1.08);
+  box-shadow: 0 0 14px rgba(232, 121, 249, 0.32);
 }
 
 .arcane-card-top {
@@ -435,6 +539,7 @@
 .builder-left {
   padding: 14px 16px;
   overflow-y: auto;
+  overflow-anchor: none;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -518,8 +623,9 @@
   background: rgba(110, 231, 249, 0.2);
 }
 
+/* Match empty MOD slot height to installed compact card height so installing/removing NEVER jumps layout (#12) */
 .builder-slot-empty {
-  min-height: 158px;
+  min-height: 256px;
   border: 1px dashed rgba(217, 184, 120, 0.26);
   border-radius: 5px;
   display: flex;
@@ -532,7 +638,7 @@
 }
 
 .builder-slot.arcane-slot .builder-slot-empty {
-  min-height: 120px;
+  min-height: 140px;
 }
 
 .builder-slot-empty small {
@@ -542,6 +648,7 @@
 .builder-picker-grid {
   flex: 1;
   overflow-y: auto;
+  overflow-anchor: none;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   gap: 11px;
