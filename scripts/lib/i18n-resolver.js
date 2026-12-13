@@ -66,6 +66,8 @@ export function createI18nResolver({
   exportWarframes,
   exportWeapons,
   exportRecipes,
+  exportFactions,
+  exportMissionTypes,
   overrides,
 }) {
   const missingTracker = new Map();
@@ -177,6 +179,14 @@ export function createI18nResolver({
 
   function resolveEnum(group, id, fallback = '') {
     if (!id) return fallback;
+    if (group === 'factions' && exportFactions?.[id]?.name) {
+      const langKey = exportFactions[id].name;
+      if (dictTc?.[langKey]) return stripArchwingTag(dictTc[langKey]);
+    }
+    if (group === 'missionTypes' && exportMissionTypes?.[id]?.name) {
+      const langKey = exportMissionTypes[id].name;
+      if (dictTc?.[langKey]) return stripArchwingTag(dictTc[langKey]);
+    }
     const hit = overrides?.[group]?.[id];
     if (hit) return hit;
     recordMissing(group, id, fallback || id);

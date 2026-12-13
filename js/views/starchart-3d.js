@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { dataStore } from '../core/data-store.js';
 import {
   FACTION_COLORS,
+  resolvePlanetEmblemKey,
   createExtrudedFactionMesh,
   getFactionSvgMarkup,
   getMissionIconSvg,
@@ -619,9 +620,10 @@ export class StarChart3DView {
     aura.scale.set(v.size * 4.2, v.size * 4.2, 1);
     group.add(aura);
 
-    const emblemSize = planet.bodyType === 'satellite' ? 0.82 : 1.25;
-    const factionEmblem3D = createExtrudedFactionMesh(planet.factionId, emblemSize);
-    factionEmblem3D.position.set(0, v.size + 1.3, 0);
+    const emblemSize = planet.bodyType === 'satellite' ? 0.92 : 1.38;
+    const emblemKey = resolvePlanetEmblemKey(planet);
+    const factionEmblem3D = createExtrudedFactionMesh(emblemKey, emblemSize);
+    factionEmblem3D.position.set(0, v.size + 1.35, 0);
     group.add(factionEmblem3D);
 
     const hitMesh = new THREE.Mesh(
@@ -1112,8 +1114,9 @@ export class StarChart3DView {
           tooltip.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
           tooltip.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
           const emb = document.getElementById('tooltip-emblem');
-          emb.innerHTML = getFactionSvgMarkup(p.factionId, 20);
-          emb.style.color = FACTION_COLORS[p.factionId] || '#f2da9f';
+          const embKey = resolvePlanetEmblemKey(p);
+          emb.innerHTML = getFactionSvgMarkup(embKey, 22);
+          emb.style.color = FACTION_COLORS[embKey] || FACTION_COLORS[p.factionId] || '#f2da9f';
           document.getElementById('tooltip-title').textContent = `${p.nameTc}  ${p.nameEn}`;
           const lvl = this.steelPath ? [p.levelRange[0] + 100, p.levelRange[1] + 100] : p.levelRange;
           document.getElementById('tooltip-meta').textContent = `${p.factionTc} · ${p.nodeIds.length} 個節點 · Lv.${lvl[0]}–${lvl[1]}`;

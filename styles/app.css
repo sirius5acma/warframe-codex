@@ -144,6 +144,32 @@ body.inspector-open .hud-top-bar {
   flex-shrink: 0;
 }
 
+.wf-faction-img {
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7));
+}
+
+.wf-faction-mask {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.wf-faction-mask.fac-FC_TENNO    { -webkit-mask-image: url('../assets/images/factions/FC_TENNO.png');    mask-image: url('../assets/images/factions/FC_TENNO.png'); }
+.wf-faction-mask.fac-FC_SENTIENT { -webkit-mask-image: url('../assets/images/factions/FC_SENTIENT.png'); mask-image: url('../assets/images/factions/FC_SENTIENT.png'); }
+.wf-faction-mask.fac-FC_ZARIMAN  { -webkit-mask-image: url('../assets/images/factions/FC_ZARIMAN.png');  mask-image: url('../assets/images/factions/FC_ZARIMAN.png'); }
+.wf-faction-mask.fac-FC_DUVIRI   { -webkit-mask-image: url('../assets/images/factions/FC_DUVIRI.png');   mask-image: url('../assets/images/factions/FC_DUVIRI.png'); }
+
 .brand-kicker {
   font-family: var(--font-mono);
   font-size: 9px;

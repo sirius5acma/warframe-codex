@@ -128,7 +128,7 @@
       "size": 1.32, "style": "sedna", "color": "#a84742", "accent": "#d96248"
     },
     "duviri": {
-      "order": 20, "layer": "origin", "factionId": "FC_OROKIN",
+      "order": 20, "layer": "origin", "factionId": "FC_DUVIRI",
       "orbitRadius": 53.0, "orbitAngle": 0.48, "orbitSpeed": 0.0042, "orbitTiltX": -0.24, "orbitTiltZ": 0.16,
       "size": 1.34, "style": "void", "color": "#d6c8e8", "accent": "#e9d5ff"
     },

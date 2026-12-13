@@ -1,5 +1,5 @@
 import { dataStore, ENTITY_TYPE_LABELS, EDGE_REL_LABELS } from '../core/data-store.js';
-import { FACTION_COLORS, getFactionSvgMarkup, getMissionIconSvg } from './icons.js';
+import { FACTION_COLORS, resolvePlanetEmblemKey, getFactionSvgMarkup, getMissionIconSvg } from './icons.js';
 import { POLARITY_LABELS, getPolaritySvg, createModCardElement, createArcaneCardElement } from './mod-card.js';
 
 const REFINEMENT_TABS = [
@@ -258,8 +258,9 @@ export class InspectorView {
   // =========================================================================
   renderPlanet(entity, planet) {
     if (!planet) return;
-    this.emblemEl.innerHTML = getFactionSvgMarkup(planet.factionId, 22);
-    this.emblemEl.style.color = FACTION_COLORS[planet.factionId] || '#f2da9f';
+    const emblemKey = resolvePlanetEmblemKey(planet);
+    this.emblemEl.innerHTML = getFactionSvgMarkup(emblemKey, 26);
+    this.emblemEl.style.color = FACTION_COLORS[emblemKey] || FACTION_COLORS[planet.factionId] || '#f2da9f';
     this.kickerEl.textContent = `${planet.nameEn} // ${planet.factionTc}${dataStore.userState.steelPath ? ' // 鋼韌之道' : ''}`;
     this.titleEl.textContent = planet.nameTc;
 
@@ -303,8 +304,8 @@ export class InspectorView {
       <div class="filter-tabs" id="ins-node-filters">
         <button type="button" class="filter-tab ${this.planetNodeFilter === 'all' ? 'active' : ''}" data-filter="all">全部</button>
         <button type="button" class="filter-tab ${this.planetNodeFilter === 'endless' ? 'active' : ''}" data-filter="endless">無盡</button>
-        <button type="button" class="filter-tab ${this.planetNodeFilter === 'boss' ? 'active' : ''}" data-filter="boss">暗殺</button>
-        <button type="button" class="filter-tab ${this.planetNodeFilter === 'openworld' ? 'active' : ''}" data-filter="openworld">開放/聚落</button>
+        <button type="button" class="filter-tab ${this.planetNodeFilter === 'boss' ? 'active' : ''}" data-filter="boss">刺殺</button>
+        <button type="button" class="filter-tab ${this.planetNodeFilter === 'openworld' ? 'active' : ''}" data-filter="openworld">自由探索/聚落</button>
         <button type="button" class="filter-tab ${this.planetNodeFilter === 'junction' ? 'active' : ''}" data-filter="junction">接合點</button>
       </div>
       <div class="mission-nodes-list" id="ins-nodes-list"></div>

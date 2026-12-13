@@ -1,23 +1,23 @@
 {
-  "version": "3ac7d83dd217",
-  "sourceHash": "3ac7d83dd217c3e087f1862d103d8812",
-  "generatedAt": "2026-12-10T22:44:17.767Z",
-  "latestChangelogId": "site-v1.2-mod-builder",
+  "version": "53a45100345a",
+  "sourceHash": "53a45100345a181d82a3b7b157b052d2",
+  "generatedAt": "2026-12-13T11:57:16.832Z",
+  "latestChangelogId": "auto-official-2026-12-13-53a451",
   "stats": {
     "planets": 29,
     "nodes": 341,
     "matchedMissionDrops": 240,
     "resourcesLinked": 205,
-    "relics": 835,
-    "warframes": 120,
-    "pendingWarframesAdded": 1,
-    "weapons": 618,
-    "pendingWeaponsAdded": 2,
-    "mods": 1222,
-    "arcanes": 168,
-    "entities": 5275,
-    "directedEdges": 29360,
-    "items": 1942,
-    "missingTranslations": 3
+    "relics": 836,
+    "warframes": 121,
+    "pendingWarframesAdded": 0,
+    "weapons": 621,
+    "pendingWeaponsAdded": 0,
+    "mods": 1252,
+    "arcanes": 181,
+    "entities": 5348,
+    "directedEdges": 29408,
+    "items": 1967,
+    "missingTranslations": 1
   }
 }

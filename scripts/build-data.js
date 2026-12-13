@@ -22,6 +22,8 @@ const SOURCES = {
   exportWarframes: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportWarframes.json',
   exportWeapons: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportWeapons.json',
   exportUpgrades: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportUpgrades.json',
+  exportFactions: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportFactions.json',
+  exportMissionTypes: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportMissionTypes.json',
   dictTc: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/dict.tc.json',
   dictEn: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/dict.en.json',
   solNodes: 'https://raw.githubusercontent.com/wfcd/warframe-worldstate-data/master/data/solNodes.json',
@@ -87,6 +89,8 @@ async function main() {
     exportWarframes: fetched.exportWarframes.data,
     exportWeapons: fetched.exportWeapons.data,
     exportRecipes: fetched.exportRecipes.data,
+    exportFactions: fetched.exportFactions.data,
+    exportMissionTypes: fetched.exportMissionTypes.data,
     overrides,
   });
 
