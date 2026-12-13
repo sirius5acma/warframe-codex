@@ -1,4 +1,4 @@
-import { dataStore, ENTITY_TYPE_LABELS, EDGE_REL_LABELS } from '../core/data-store.js';
+import { dataStore, ENTITY_TYPE_LABELS, EDGE_REL_LABELS } from '../core/data-store.js?v=20261213-p2';
 import { FACTION_COLORS, resolvePlanetEmblemKey, getFactionSvgMarkup, getMissionIconSvg } from './icons.js';
 import { POLARITY_LABELS, getPolaritySvg, createModCardElement, createArcaneCardElement } from './mod-card.js?v=20261213-p0b';
 
@@ -104,6 +104,9 @@ export class InspectorView {
       case 'arcane':
         this.renderArcane(entity, detail);
         break;
+      case 'enemy':
+        this.renderEnemy(entity, detail);
+        break;
       case 'resource':
       case 'component':
       case 'item':
@@ -135,13 +138,16 @@ export class InspectorView {
       byRel.get(edge.rel).push(edge);
     }
 
-    const typeRank = { warframe: 1, weapon: 2, mod: 3, arcane: 4, relic: 5, component: 6, resource: 7, node: 8, planet: 9 };
+    const typeRank = { warframe: 1, weapon: 2, mod: 3, arcane: 4, enemy: 5, relic: 6, component: 7, resource: 8, node: 9, planet: 10 };
     const frag = document.createDocumentFragment();
 
     for (const [rel, rawList] of byRel.entries()) {
       const list = [...rawList].sort((a, b) => {
-        const tr = (typeRank[a.entity.type] || 9) - (typeRank[b.entity.type] || 9);
+        const tr = (typeRank[a.entity.type] || 10) - (typeRank[b.entity.type] || 10);
         if (tr !== 0) return tr;
+        // Sort enemy/node drops by highest chance first when available
+        const chDiff = (b.meta?.chance || 0) - (a.meta?.chance || 0);
+        if (chDiff !== 0) return chDiff;
         return (a.entity.nameTc || '').localeCompare(b.entity.nameTc || '', 'zh-Hant');
       });
 
@@ -162,17 +168,37 @@ export class InspectorView {
       let visibleLimit = 24;
 
       if (list.length > 12) {
+        const searchWrap = document.createElement('div');
+        searchWrap.className = 'search-input-wrap';
         const searchInput = document.createElement('input');
         searchInput.type = 'text';
         searchInput.className = 'section-mini-search';
         searchInput.placeholder = `在 ${list.length} 項中搜尋關鍵字 (支援中英文)...`;
         searchInput.autocomplete = 'off';
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'search-clear-btn hidden';
+        clearBtn.setAttribute('aria-label', '清除篩選');
+        clearBtn.textContent = '✕';
+
         searchInput.addEventListener('input', () => {
           searchQuery = searchInput.value.trim().toLowerCase();
+          clearBtn.classList.toggle('hidden', !searchInput.value);
           visibleLimit = 24;
           renderChips();
         });
-        sec.appendChild(searchInput);
+        clearBtn.addEventListener('click', () => {
+          searchInput.value = '';
+          searchQuery = '';
+          clearBtn.classList.add('hidden');
+          visibleLimit = 24;
+          renderChips();
+          searchInput.focus();
+        });
+
+        searchWrap.appendChild(searchInput);
+        searchWrap.appendChild(clearBtn);
+        sec.appendChild(searchWrap);
       }
 
       const chipWrap = document.createElement('div');
@@ -832,6 +858,116 @@ export class InspectorView {
     this.footerEl.querySelector('#btn-arc-open-builder').addEventListener('click', () => {
       this.onOpenBuilder?.(arcane.slotGroup === 'warframe' ? 'warframe' : 'weapon', null);
     });
+  }
+
+  // =========================================================================
+  // 5.7 Enemy Inspector (#13 — Official DE Lore, Stats & Clickable Kill Drops!)
+  // =========================================================================
+  renderEnemy(entity, enemy) {
+    if (!enemy) {
+      this.renderGeneric(entity);
+      return;
+    }
+
+    const factionColor = FACTION_COLORS[enemy.factionId] || '#f87171';
+    this.emblemEl.innerHTML = getFactionSvgMarkup(enemy.factionId, 24);
+    this.emblemEl.style.color = factionColor;
+    this.kickerEl.textContent = `ENEMY // ${enemy.factionTc}${enemy.nameTc !== enemy.nameEn ? ` // ${enemy.nameEn}` : ''}`;
+    this.titleEl.textContent = enemy.nameTc;
+
+    const heroHtml = enemy.imageName
+      ? `<div class="detail-hero"><img src="https://cdn.warframestat.us/img/${enemy.imageName}" alt="${enemy.nameEn}" onerror="this.parentElement.style.display='none'" /></div>`
+      : '';
+
+    const modDropNote =
+      enemy.modDropChance > 0
+        ? `<div class="telemetry-strip">
+            <div class="tele-cell"><span class="tele-label">陣營</span><span class="tele-value" style="color:${factionColor}">${enemy.factionTc}</span></div>
+            <div class="tele-cell"><span class="tele-label">MOD 掉率</span><span class="tele-value">${enemy.modDropChance}%</span></div>
+            <div class="tele-cell"><span class="tele-label">掉落項目</span><span class="tele-value">${enemy.drops?.length || 0} 項</span></div>
+          </div>`
+        : `<div class="telemetry-strip">
+            <div class="tele-cell"><span class="tele-label">陣營</span><span class="tele-value" style="color:${factionColor}">${enemy.factionTc}</span></div>
+            <div class="tele-cell"><span class="tele-label">圖鑑掃描</span><span class="tele-value">${enemy.codexScans || '—'}</span></div>
+            <div class="tele-cell"><span class="tele-label">掉落項目</span><span class="tele-value">${enemy.drops?.length || 0} 項</span></div>
+          </div>`;
+
+    this.bodyEl.innerHTML = `
+      ${heroHtml}
+      ${modDropNote}
+      ${enemy.descTc ? `<div class="detail-desc">${enemy.descTc}</div>` : ''}
+      <div class="stats-mini-grid">
+        <div class="stat-tile"><div class="stat-tile-label">基礎生命</div><div class="stat-tile-val">${enemy.stats?.health ?? 0}</div></div>
+        <div class="stat-tile"><div class="stat-tile-label">基礎護盾</div><div class="stat-tile-val">${enemy.stats?.shield ?? 0}</div></div>
+        <div class="stat-tile"><div class="stat-tile-label">基礎護甲</div><div class="stat-tile-val">${enemy.stats?.armor ?? 0}</div></div>
+        <div class="stat-tile"><div class="stat-tile-label">擊殺經驗</div><div class="stat-tile-val">${enemy.stats?.xp ?? 0}</div></div>
+      </div>
+    `;
+
+    // Render structured clickable kill-drop tables
+    const drops = enemy.drops || [];
+    if (drops.length > 0) {
+      const groups = [
+        {
+          title: '擊殺掉落：MOD 與賦能',
+          items: drops.filter((d) => d.kind === 'mod' || d.resolvedKind === 'mod' || d.resolvedKind === 'arcane'),
+        },
+        {
+          title: '擊殺掉落：藍圖、部件與特殊道具',
+          items: drops.filter(
+            (d) => (d.kind === 'blueprint' || d.kind === 'item') && d.resolvedKind !== 'mod' && d.resolvedKind !== 'arcane'
+          ),
+        },
+        {
+          title: '擊殺掉落：資源材料',
+          items: drops.filter((d) => d.kind === 'resource' && d.resolvedKind !== 'mod' && d.resolvedKind !== 'arcane'),
+        },
+      ];
+
+      groups.forEach((grp) => {
+        if (grp.items.length === 0) return;
+        const sec = document.createElement('section');
+        sec.className = 'section-block';
+        sec.innerHTML = `<div class="section-label"><span>${grp.title}</span><span class="count-pill">${grp.items.length}</span></div>`;
+
+        const listEl = document.createElement('div');
+        listEl.style.cssText = 'display:flex;flex-direction:column;gap:5px;';
+
+        grp.items.forEach((d) => {
+          const eff = d.effectiveChance || d.chance || 0;
+          const rarityClass =
+            eff > 0 && eff <= 2 ? 'rarity-rare' : eff > 0 && eff <= 12 ? 'rarity-uncommon' : 'rarity-common';
+          const linked = Boolean(d.targetKey && dataStore.getEntity(d.targetKey));
+          const row = document.createElement('div');
+          row.className = `drop-row ${rarityClass}`;
+          if (!linked) row.style.cursor = 'default';
+          const typeTag =
+            d.resolvedKind && ENTITY_TYPE_LABELS[d.resolvedKind]
+              ? `<span class="type-pill type-${d.resolvedKind}" style="margin-right:6px;font-size:10px;">${ENTITY_TYPE_LABELS[d.resolvedKind]}</span>`
+              : '';
+          row.innerHTML = `
+            <span class="drop-row-name">${typeTag}${d.nameTc}</span>
+            <span class="drop-row-chance">${eff > 0 ? `${eff}%` : '—'}</span>
+          `;
+          if (linked) {
+            row.addEventListener('click', () => this.onNavigateEntity?.(d.targetKey));
+          }
+          listEl.appendChild(row);
+        });
+
+        sec.appendChild(listEl);
+        this.bodyEl.appendChild(sec);
+      });
+    } else {
+      const emptyNote = document.createElement('div');
+      emptyNote.className = 'detail-desc';
+      emptyNote.textContent = '此圖鑑敵人無獨立擊殺掉落表（或僅於特定任務／劇情出現）。';
+      this.bodyEl.appendChild(emptyNote);
+    }
+
+    this.footerEl.innerHTML = `
+      <span style="font-size:12px;color:var(--text-muted);">點擊任一掉落項目可直接在互動星雲追蹤關聯與用途</span>
+    `;
   }
 
   // =========================================================================

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { dataStore } from '../core/data-store.js';
+import { dataStore } from '../core/data-store.js?v=20261213-p2';
 import {
   FACTION_COLORS,
   resolvePlanetEmblemKey,

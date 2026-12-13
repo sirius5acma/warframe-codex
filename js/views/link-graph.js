@@ -1,4 +1,4 @@
-import { dataStore, ENTITY_TYPE_COLORS, ENTITY_TYPE_LABELS, EDGE_REL_LABELS } from '../core/data-store.js';
+import { dataStore, ENTITY_TYPE_COLORS, ENTITY_TYPE_LABELS, EDGE_REL_LABELS } from '../core/data-store.js?v=20261213-p2';
 
 const MAX_GRAPH_NODES = 80;
 

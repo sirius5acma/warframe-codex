@@ -22,16 +22,15 @@
 | **#10** | `[ ]` | **桃源星系（Tau System）** | 規劃並實作桃源星系相關星域／資料整合與顯示。 |
 | **#11** | `[x]` | **配卡模擬只要出現該裝備可以裝備的卡，不能裝備的不要出現** | 已完成：嚴格依 DE 官方 `compatibilityTags`（`BEAM`、`SEMI_AUTO`、`PROJECTILE`、`THROWN`、`SNIPER_AMMO`、`LAUNCHER_AMMO` 等）、`incompatibilityTags`、`compatibleItems`、武器子類（匕首／戰刃／魔典／霰彈／狙擊／弓）與**互斥 MOD 家族**（已裝或同系列如普版／Prime／暗影／執政官／激昂／並合／精準皆自動隱藏）、無護盾戰甲（Inaros／Nidus／Kullervo）及無能量戰甲（Hildryn／Lavos）純 ID 過濾，並將 25+ 張同伴野獸利爪 MOD 移出近戰池。同步完成 10 種獨立卡面配色與系列徽章（執政官／暗影／Prime 白金／激昂／並合／魔典／胞絆／金／銀／銅）。 |
 | **#12** | `[x]` | **點擊卡片後畫面會往上跳一點，使用體驗不佳** | 已完成：改用 `replaceChildren()` 並精準保留左側槽位區 `.builder-left` 與右側挑選器 `#builder-picker-grid` 的 `scrollTop`（加上 `overflow-anchor: none`）、移除卡片 `:hover` 上移位移動畫改為發光高光，並統一空槽與已裝卡槽高度，徹底消除點擊跳動。 |
-| **#13** | `[ ]` | **新增敵人圖鑑頁面與敵人掉落關聯** | 接入官方 `ExportEnemies.json` + `warframe-drop-data` 的敵人擊殺掉落表（`enemyModTables` / `enemyBlueprintTables`），新增「敵人」圖鑑分頁，並把敵人納入互動關聯星雲，讓原本透過擊殺特定敵人掉落的 MOD／藍圖／部件都能直接追蹤到對應敵人。 |
+| **#13** | `[x]` | **新增敵人圖鑑頁面與敵人掉落關聯** | 已完成：接入官方 `ExportEnemies.json` + `WFCD/Enemy.json` + `warframe-drop-data`（`enemyModTables`／`enemyBlueprintTables`／`resourceByAvatar`／`additionalItemByAvatar`），建立 898 筆純 ID 敵人圖鑑（840 筆含擊殺掉落、支援陣營／掉落類型篩選與「搜掉落物反查敵人」），並將敵人納入全域搜尋與互動關聯星雲（MOD 掉落關聯覆蓋率由 194 筆提升至 528 筆，另接通 65 筆賦能敵人掉落）。 |
 | **#14** | `[ ]` | **MOD 卡面升級為遊戲原版金屬卡框貼圖** | 導入 `WFCD/genesis-assets`（`img/mod_assets/`）開源的遊戲內原版 MOD 卡框拆件（銅／銀／金／Prime 白金／激昂／並合／暗影與套裝頂飾、等級槽光點），並以同質感金屬調色對齊執政官／魔典，同步搭配 `#08`/`#09` 調整卡片版面與繁中長文字排版。 |
 
 ---
 
 ## 目前建議優先級排序（僅列未完成項目）
 
-1. **P2（核心資料庫補完：補齊 MOD 掉落斷鏈）**：`#13`
-2. **P3（全站 RWD 體質整理、版面與卡框升級、效能優化）**：`#08` → `#09` → `#14` → `#07`
-3. **P4（大型新系統／里程碑擴充）**：`#06`、`#10`、`Step 2（Firebase 配置廣場）`
+1. **P3（全站 RWD 體質整理、版面與卡框升級、效能優化）**：`#08` → `#09` → `#14` → `#07`
+2. **P4（大型新系統／里程碑擴充）**：`#06`、`#10`、`Step 2（Firebase 配置廣場）`
 
 ---
 

@@ -11,6 +11,7 @@ export const ENTITY_TYPE_LABELS = {
   relic: '遺物',
   mod: 'MOD',
   arcane: '賦能',
+  enemy: '敵人',
   resource: '資源材料',
   component: '裝備部件',
   node: '任務節點',
@@ -23,6 +24,7 @@ export const ENTITY_TYPE_COLORS = {
   relic: '#a78bfa',
   mod: '#2dd4bf',
   arcane: '#e879f9',
+  enemy: '#f87171',
   resource: '#10b981',
   component: '#fb923c',
   node: '#f472b6',
@@ -137,6 +139,7 @@ class CodexDataStore {
       items: 'itemsIndex.json',
       mods: 'modsIndex.json',
       arcanes: 'arcanesIndex.json',
+      enemies: 'enemiesIndex.json',
       changelog: 'changelog.json',
     };
     const fileName = fileMap[name];
@@ -219,6 +222,10 @@ class CodexDataStore {
         const map = await this.loadCatalog('arcanes');
         return { entity, detail: map[entity.rawId] || null };
       }
+      case 'enemy': {
+        const map = await this.loadCatalog('enemies');
+        return { entity, detail: map[entity.rawId] || null };
+      }
       case 'resource':
       case 'component':
       case 'item': {
@@ -257,13 +264,14 @@ class CodexDataStore {
       weapon: 2,
       mod: 3,
       arcane: 4,
-      planet: 5,
-      relic: 6,
-      resource: 7,
-      component: 8,
-      node: 9,
+      enemy: 5,
+      planet: 6,
+      relic: 7,
+      resource: 8,
+      component: 9,
+      node: 10,
     };
-    const sortFn = (a, b) => (typePriority[a.type] || 9) - (typePriority[b.type] || 9);
+    const sortFn = (a, b) => (typePriority[a.type] || 10) - (typePriority[b.type] || 10);
 
     return [...exact.sort(sortFn), ...prefix.sort(sortFn), ...partial.sort(sortFn)].slice(0, limit);
   }

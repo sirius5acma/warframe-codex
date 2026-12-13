@@ -9,6 +9,7 @@ import { buildRelics } from './builders/relics.js';
 import { buildWarframes } from './builders/warframes.js';
 import { buildWeapons } from './builders/weapons.js';
 import { buildModsAndArcanes } from './builders/mods.js';
+import { buildEnemies } from './builders/enemies.js';
 import { buildKnowledgeGraph } from './builders/graph.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -22,6 +23,7 @@ const SOURCES = {
   exportWarframes: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportWarframes.json',
   exportWeapons: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportWeapons.json',
   exportUpgrades: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportUpgrades.json',
+  exportEnemies: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportEnemies.json',
   exportFactions: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportFactions.json',
   exportMissionTypes: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/ExportMissionTypes.json',
   dictTc: 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/master/dict.tc.json',
@@ -35,6 +37,7 @@ const SOURCES = {
   wfcdMelee: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Melee.json',
   wfcdMods: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Mods.json',
   wfcdArcanes: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Arcanes.json',
+  wfcdEnemies: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/Enemy.json',
   wfcdI18nTc: 'https://raw.githubusercontent.com/wfcd/warframe-items/master/data/json/i18n/tc.json',
 };
 
@@ -135,6 +138,13 @@ async function main() {
     i18n,
   });
 
+  const enemiesRes = buildEnemies({
+    exportEnemies: fetched.exportEnemies.data,
+    wfcdEnemies: fetched.wfcdEnemies.data,
+    dropData: fetched.dropData.data,
+    i18n,
+  });
+
   console.log('🕸️ [5/6] 建置跨物件雙向關聯圖譜 (Knowledge Graph)...');
   const graphRes = buildKnowledgeGraph({
     planetIndex: planetsRes.planetIndex,
@@ -146,6 +156,7 @@ async function main() {
     weaponsIndex: weaponsRes.weaponsIndex,
     modsIndex: modsRes.modsIndex,
     arcanesIndex: modsRes.arcanesIndex,
+    enemiesIndex: enemiesRes.enemiesIndex,
     i18n,
   });
 
@@ -244,6 +255,7 @@ async function main() {
   writeCompactJson('weaponsIndex.json', weaponsRes.weaponsIndex);
   writeCompactJson('modsIndex.json', modsRes.modsIndex);
   writeCompactJson('arcanesIndex.json', modsRes.arcanesIndex);
+  writeCompactJson('enemiesIndex.json', enemiesRes.enemiesIndex);
   writeCompactJson('itemsIndex.json', graphRes.itemsIndex);
   writeCompactJson('graphIndex.json', graphRes.graphIndex);
   writeCompactJson('searchIndex.json', graphRes.searchIndex);
@@ -261,6 +273,7 @@ async function main() {
       ...warframesRes.stats,
       ...weaponsRes.stats,
       ...modsRes.stats,
+      ...enemiesRes.stats,
       ...graphRes.stats,
       missingTranslations: missingReport.length,
     },

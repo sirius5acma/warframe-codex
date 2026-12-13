@@ -1,7 +1,7 @@
 {
-  "version": "53a45100345a",
-  "sourceHash": "53a45100345a181d82a3b7b157b052d2",
-  "generatedAt": "2026-12-13T15:42:14.302Z",
+  "version": "4523a43d1228",
+  "sourceHash": "4523a43d122828ae26c884a598643b9b",
+  "generatedAt": "2026-12-13T17:12:19.643Z",
   "latestChangelogId": "auto-official-2026-12-13-53a451",
   "stats": {
     "planets": 29,
@@ -15,9 +15,12 @@
     "pendingWeaponsAdded": 0,
     "mods": 1252,
     "arcanes": 181,
-    "entities": 5348,
-    "directedEdges": 29408,
-    "items": 1967,
-    "missingTranslations": 1
+    "enemies": 898,
+    "enemiesWithDrops": 840,
+    "enemiesWithImages": 434,
+    "entities": 6306,
+    "directedEdges": 40544,
+    "items": 2027,
+    "missingTranslations": 5
   }
 }

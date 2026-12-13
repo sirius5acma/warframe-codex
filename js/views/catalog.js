@@ -1,8 +1,9 @@
-import { dataStore, ENTITY_TYPE_LABELS } from '../core/data-store.js';
+import { dataStore, ENTITY_TYPE_LABELS } from '../core/data-store.js?v=20261213-p2';
 import { createModCardElement, createArcaneCardElement } from './mod-card.js?v=20261213-p0b';
+import { getFactionSvgMarkup } from './icons.js';
 
 /**
- * Global Omnibox Search + Pure-ID Catalog Browse Drawer (Warframes / Weapons / Relics / Mods / Arcanes)
+ * Global Omnibox Search + Pure-ID Catalog Browse Drawer (Warframes / Weapons / Relics / Mods / Arcanes / Enemies)
  * Every filter attribute uses strict IDs (all / prime / normal / primary / secondary / melee / zaw / lith / active / vaulted / warframe / operator / amp).
  */
 export class CatalogAndOmniboxController {
@@ -216,6 +217,28 @@ export class CatalogAndOmniboxController {
         ],
         secondary: null,
       },
+      enemies: {
+        kicker: 'ENEMIES ARCHIVE // KILL DROPS & CODEX',
+        title: '敵人圖鑑（點擊檢視擊殺掉落並進入關聯星雲）',
+        primary: [
+          { id: 'all', label: '全部陣營' },
+          { id: 'grineer', label: 'Grineer' },
+          { id: 'corpus', label: 'Corpus' },
+          { id: 'infested', label: 'Infested' },
+          { id: 'orokin', label: 'Orokin' },
+          { id: 'sentient', label: 'Sentient' },
+          { id: 'narmer', label: '那爾邁' },
+          { id: 'murmur', label: '喃喃者' },
+          { id: 'hollvania', label: '1999 勢力' },
+          { id: 'other', label: '追獵者／渡域／其他' },
+        ],
+        secondary: [
+          { id: 'all', label: '全部單位' },
+          { id: 'hasDrops', label: '有掉落資料' },
+          { id: 'modDrops', label: '掉落 MOD／賦能' },
+          { id: 'bpDrops', label: '掉落藍圖／部件' },
+        ],
+      },
     };
 
     const cfg = configs[catalogType];
@@ -266,6 +289,11 @@ export class CatalogAndOmniboxController {
         if (this.secondaryFilter !== 'all' && (item.cardStyle || item.rarityId) !== this.secondaryFilter) return false;
       } else if (this.activeCatalog === 'arcanes') {
         if (this.primaryFilter !== 'all' && item.slotGroup !== this.primaryFilter) return false;
+      } else if (this.activeCatalog === 'enemies') {
+        if (this.primaryFilter !== 'all' && item.factionGroup !== this.primaryFilter) return false;
+        if (this.secondaryFilter === 'hasDrops' && (!item.drops || item.drops.length === 0)) return false;
+        if (this.secondaryFilter === 'modDrops' && !item.hasModDrops) return false;
+        if (this.secondaryFilter === 'bpDrops' && !item.hasBlueprintDrops) return false;
       }
 
       if (!q) return true;
@@ -273,6 +301,7 @@ export class CatalogAndOmniboxController {
         (item.nameTc || '').toLowerCase().includes(q) ||
         (item.nameEn || '').toLowerCase().includes(q) ||
         (item.typeTc || '').toLowerCase().includes(q) ||
+        (item.factionTc || '').toLowerCase().includes(q) ||
         (item.compatName || '').toLowerCase().includes(q) ||
         (item.compatNameTc || '').toLowerCase().includes(q);
       if (baseMatch) return true;
@@ -281,6 +310,9 @@ export class CatalogAndOmniboxController {
       }
       if (this.activeCatalog === 'relics' && Array.isArray(item.rewards)) {
         return item.rewards.some((r) => (r.nameTc || '').toLowerCase().includes(q) || (r.nameEn || '').toLowerCase().includes(q));
+      }
+      if (this.activeCatalog === 'enemies' && Array.isArray(item.drops)) {
+        return item.drops.some((d) => (d.nameTc || '').toLowerCase().includes(q) || (d.nameEn || '').toLowerCase().includes(q));
       }
       return false;
     });
@@ -305,6 +337,14 @@ export class CatalogAndOmniboxController {
       });
     } else if (this.activeCatalog === 'arcanes') {
       filtered.sort((a, b) => (a.nameTc || '').localeCompare(b.nameTc || '', 'zh-Hant'));
+    } else if (this.activeCatalog === 'enemies') {
+      // Prioritize enemies with images & drop tables first, then alphabetical TC
+      filtered.sort((a, b) => {
+        const scoreA = (a.drops?.length > 0 ? 2 : 0) + (a.imageName ? 1 : 0);
+        const scoreB = (b.drops?.length > 0 ? 2 : 0) + (b.imageName ? 1 : 0);
+        if (scoreB !== scoreA) return scoreB - scoreA;
+        return (a.nameTc || '').localeCompare(b.nameTc || '', 'zh-Hant');
+      });
     }
 
     this.countEl.textContent = String(filtered.length);
@@ -340,6 +380,39 @@ export class CatalogAndOmniboxController {
           },
         });
         frag.appendChild(arcCard);
+        return;
+      }
+
+      if (this.activeCatalog === 'enemies') {
+        const card = document.createElement('div');
+        card.className = 'catalog-card enemy-card';
+        const emblemSvg = getFactionSvgMarkup(item.factionId, 34);
+        const dropCount = item.drops?.length || 0;
+        const statsBits = [];
+        if (item.stats?.health > 0) statsBits.push(`HP ${item.stats.health}`);
+        if (item.stats?.shield > 0) statsBits.push(`盾 ${item.stats.shield}`);
+        if (item.stats?.armor > 0) statsBits.push(`甲 ${item.stats.armor}`);
+
+        const mediaHtml = item.imageName
+          ? `<div class="enemy-card-media">
+              <img src="https://cdn.warframestat.us/img/${item.imageName}" loading="lazy" alt="${item.nameEn}" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" />
+              <div class="enemy-emblem-fallback hidden">${emblemSvg}</div>
+            </div>`
+          : `<div class="enemy-card-media"><div class="enemy-emblem-fallback">${emblemSvg}</div></div>`;
+
+        card.innerHTML = `
+          ${mediaHtml}
+          <span class="enemy-faction-pill">${item.factionTc}</span>
+          <div class="catalog-card-title">${item.nameTc}</div>
+          ${item.nameTc !== item.nameEn ? `<div class="catalog-card-sub">${item.nameEn}</div>` : ''}
+          ${statsBits.length ? `<div class="enemy-stats-mini">${statsBits.map((s) => `<span>${s}</span>`).join('')}</div>` : ''}
+          <div class="enemy-drop-badge${dropCount === 0 ? ' empty' : ''}">${dropCount > 0 ? `掉落 ${dropCount} 項` : '圖鑑單位'}</div>
+        `;
+        card.addEventListener('click', () => {
+          this.closeCatalog();
+          this.onSelectEntity?.(`enemy:${item.id}`);
+        });
+        frag.appendChild(card);
         return;
       }
 

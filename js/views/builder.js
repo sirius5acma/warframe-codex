@@ -1,4 +1,4 @@
-import { dataStore } from '../core/data-store.js';
+import { dataStore } from '../core/data-store.js?v=20261213-p2';
 import {
   POLARITY_CYCLE,
   POLARITY_LABELS,

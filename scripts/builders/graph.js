@@ -21,6 +21,7 @@ export function buildKnowledgeGraph({
   weaponsIndex,
   modsIndex = {},
   arcanesIndex = {},
+  enemiesIndex = {},
   i18n,
 }) {
   const entities = {};
@@ -335,6 +336,88 @@ export function buildKnowledgeGraph({
     if (node.drops.rotations) {
       for (const [rot, list] of Object.entries(node.drops.rotations)) {
         linkDropList(list, rot);
+      }
+    }
+  }
+
+  // 9. Enemies (#13) & Enemy Kill Drops <-> Mods, Arcanes, Blueprints, Components & Resources
+  let enemyDropLinks = 0;
+  for (const enemy of Object.values(enemiesIndex)) {
+    const eKey = `enemy:${enemy.id}`;
+    registerEntity(eKey, {
+      id: eKey,
+      type: 'enemy',
+      rawId: enemy.id,
+      nameTc: enemy.nameTc,
+      nameEn: enemy.nameEn,
+      sub: `${enemy.factionTc} · 敵人`,
+    });
+
+    for (const d of enemy.drops || []) {
+      const rawEn = String(d.nameEn || '').trim();
+      const qtyMatch = rawEn.match(/^(\d+(?:,\d+)*)\s*[xX]\s+(.+)$/);
+      const qtyPrefix = qtyMatch ? `${qtyMatch[1]}x ` : '';
+      const baseEn = qtyMatch ? qtyMatch[2].trim() : rawEn;
+      const normEn = i18n.normalizeKey(baseEn);
+      if (!normEn) continue;
+
+      const metaChance = d.effectiveChance || d.chance || 0;
+
+      // 1) Official MOD
+      if (enNormToModKey.has(normEn)) {
+        const mKey = enNormToModKey.get(normEn);
+        d.targetKey = mKey;
+        d.resolvedKind = 'mod';
+        d.nameTc = `${qtyPrefix}${entities[mKey].nameTc}`;
+        addBidirectionalEdge(mKey, eKey, 'DROPS_FROM', 'DROPS_ITEM', { chance: metaChance });
+        enemyDropLinks++;
+        continue;
+      }
+
+      // 2) Official Arcane
+      if (enNormToArcaneKey.has(normEn)) {
+        const aKey = enNormToArcaneKey.get(normEn);
+        d.targetKey = aKey;
+        d.resolvedKind = 'arcane';
+        d.nameTc = `${qtyPrefix}${entities[aKey].nameTc}`;
+        addBidirectionalEdge(aKey, eKey, 'DROPS_FROM', 'DROPS_ITEM', { chance: metaChance });
+        enemyDropLinks++;
+        continue;
+      }
+
+      // 3) Existing Item / Resource / Component / Blueprint via Pure-ID
+      const matchedRawId = enNormToItemRawId.get(normEn) || i18n.findUniqueNameByEn(baseEn);
+      if (matchedRawId) {
+        const itemKey = registerItem(matchedRawId, {
+          kind: d.kind === 'resource' ? 'resource' : itemsIndex[matchedRawId]?.kind || 'component',
+          nameTc: i18n.resolveByEnText(baseEn, false),
+          nameEn: baseEn,
+        });
+        if (itemKey && entities[itemKey]) {
+          d.targetKey = itemKey;
+          d.resolvedKind = entities[itemKey].type;
+          d.nameTc = `${qtyPrefix}${entities[itemKey].nameTc}`;
+          addBidirectionalEdge(itemKey, eKey, 'DROPS_FROM', 'DROPS_ITEM', { chance: metaChance });
+          enemyDropLinks++;
+          continue;
+        }
+      }
+
+      // 4) Special Blueprint / Part fallback item (keeps drop clickable even if not in crafted recipes)
+      if (d.kind === 'blueprint' || /blueprint|neuroptics|chassis|systems|barrel|receiver|stock|blade|hilt/i.test(baseEn)) {
+        const fallbackId = `drop:${normEn}`;
+        const itemKey = registerItem(fallbackId, {
+          kind: 'component',
+          nameTc: i18n.resolveByEnText(baseEn, false),
+          nameEn: baseEn,
+        });
+        if (itemKey && entities[itemKey]) {
+          d.targetKey = itemKey;
+          d.resolvedKind = entities[itemKey].type;
+          d.nameTc = `${qtyPrefix}${entities[itemKey].nameTc}`;
+          addBidirectionalEdge(itemKey, eKey, 'DROPS_FROM', 'DROPS_ITEM', { chance: metaChance });
+          enemyDropLinks++;
+        }
       }
     }
   }

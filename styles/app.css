@@ -368,6 +368,7 @@ body.inspector-open .hud-top-bar {
 .type-planet    { color: var(--type-planet);    background: rgba(242, 218, 159, 0.12); }
 .type-mod       { color: var(--type-mod);       background: rgba(45, 212, 191, 0.14); }
 .type-arcane    { color: var(--type-arcane);    background: rgba(232, 121, 249, 0.14); }
+.type-enemy     { color: var(--type-enemy);     background: rgba(248, 113, 113, 0.16); }
 
 /* Buttons */
 .wf-btn,
@@ -910,6 +911,7 @@ body.steel-path .btn-steel {
 .entity-chip.chip-planet    { border-color: rgba(242, 218, 159, 0.48); color: #fdf1cf; }
 .entity-chip.chip-mod       { border-color: rgba(45, 212, 191, 0.5); color: #ccfbf1; }
 .entity-chip.chip-arcane    { border-color: rgba(232, 121, 249, 0.5); color: #fae8ff; }
+.entity-chip.chip-enemy     { border-color: rgba(248, 113, 113, 0.55); color: #fee2e2; }
 
 .section-mini-search {
   padding: 6px 10px;
@@ -1326,6 +1328,90 @@ body.steel-path .btn-steel {
   border: 1px solid rgba(217, 184, 120, 0.25);
   color: var(--accent-bright);
   margin-top: auto;
+}
+
+/* #13 Enemy Catalog Card */
+.catalog-card.enemy-card {
+  border-color: rgba(248, 113, 113, 0.28);
+  position: relative;
+}
+
+.catalog-card.enemy-card:hover {
+  border-color: var(--type-enemy);
+}
+
+.enemy-card-media {
+  width: 84px;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.enemy-card-media img {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+}
+
+.enemy-emblem-fallback {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.enemy-faction-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(248, 113, 113, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.38);
+  color: #fecaca;
+}
+
+.enemy-stats-mini {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-sub);
+}
+
+.enemy-stats-mini span {
+  padding: 1px 5px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+}
+
+.enemy-drop-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  background: rgba(45, 212, 191, 0.12);
+  color: #99f6e4;
+  margin-top: auto;
+}
+
+.enemy-drop-badge.empty {
+  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.5);
+  color: var(--text-muted);
+}
+
+.search-input-wrap .section-mini-search {
+  width: 100%;
+  padding-right: 32px;
 }
 
 /* ============================================================================

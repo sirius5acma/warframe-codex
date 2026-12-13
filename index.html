@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles/tokens.css" />
-  <link rel="stylesheet" href="./styles/app.css?v=20261213-p1" />
+  <link rel="stylesheet" href="./styles/tokens.css?v=20261213-p2" />
+  <link rel="stylesheet" href="./styles/app.css?v=20261213-p2" />
   <link rel="stylesheet" href="./styles/builder.css?v=20261213-p1" />
   <script src="https://cdn.jsdelivr.net/npm/force-graph@1.47.4/dist/force-graph.min.js"></script>
   <script type="importmap">
@@ -55,6 +55,7 @@
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-weapon); color: var(--type-weapon);"></span>武器</span>
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-mod); color: var(--type-mod);"></span>MOD</span>
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-arcane); color: var(--type-arcane);"></span>賦能</span>
+      <span class="legend-item"><span class="legend-dot" style="background: var(--type-enemy); color: var(--type-enemy);"></span>敵人</span>
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-relic); color: var(--type-relic);"></span>遺物</span>
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-component); color: var(--type-component);"></span>裝備部件</span>
       <span class="legend-item"><span class="legend-dot" style="background: var(--type-resource); color: var(--type-resource);"></span>資源材料</span>
@@ -87,7 +88,7 @@
         </div>
       </div>
 
-      <!-- Global Omnibox Search (Warframes / Weapons / Mods / Arcanes / Relics / Nodes / Resources / Planets) -->
+      <!-- Global Omnibox Search (Warframes / Weapons / Mods / Arcanes / Enemies / Relics / Nodes / Resources / Planets) -->
       <div class="omnibox-wrap" id="omnibox-wrap">
         <div class="omnibox-input-row">
           <span class="omnibox-icon" aria-hidden="true">
@@ -100,7 +101,7 @@
             id="omnibox-input"
             class="omnibox-input"
             type="text"
-            placeholder="搜尋戰甲、武器、MOD、賦能、遺物、節點..."
+            placeholder="搜尋戰甲、武器、MOD、賦能、敵人、遺物、節點..."
             autocomplete="off"
           />
           <button id="omnibox-clear" class="omnibox-clear hidden" type="button" aria-label="清除搜尋">✕</button>
@@ -116,6 +117,7 @@
       <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="weapons">軍械庫</button>
       <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="mods">MOD</button>
       <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="arcanes">賦能</button>
+      <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="enemies">敵人</button>
       <button class="wf-icon-btn btn-open-catalog" type="button" data-catalog="relics">遺物</button>
       <button id="btn-open-builder" class="wf-btn btn-gold" type="button" title="開啟互動式全繁中配卡模擬器">配卡模擬</button>
       <button id="btn-open-changelog" class="wf-icon-btn" type="button" title="檢視官方同步與網站更新日誌">
@@ -374,6 +376,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="wf-toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/main.js?v=20261213-p1b"></script>
+  <script type="module" src="./js/main.js?v=20261213-p2"></script>
 </body>
 </html>
