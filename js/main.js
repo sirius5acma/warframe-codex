@@ -4,7 +4,7 @@ import { StarChart3DView } from './views/starchart-3d.js';
 import { LinkGraphView } from './views/link-graph.js';
 import { InspectorView } from './views/inspector.js';
 import { CatalogAndOmniboxController } from './views/catalog.js';
-import { BuildSimulatorView } from './views/builder.js';
+import { BuildSimulatorView } from './views/builder.js?v=20261213-p0';
 
 let appMode = 'starchart'; // 'starchart' | 'graph'
 let starChart = null;

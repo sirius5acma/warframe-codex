@@ -9,12 +9,14 @@ import {
 } from './mod-card.js';
 
 /**
- * Interactive Warframe & Weapon Build Simulator (Step 1 — Pure-ID Architecture)
+ * Interactive Warframe & Weapon Build Simulator (Pure-ID Architecture)
  * - Supports ALL Warframes (Aura + Exilus + 8 Main Slots + 2 Arcanes)
  *   and ALL Weapons (Stance for Melee + Exilus + 8 Main Slots + 1 Arcane)
- * - Live capacity math with Orokin Reactor/Catalyst (x2), Aura/Stance bonus, and per-slot Forma polarities
- * - 100% Traditional Chinese dynamic MOD cards
- * - Exports Pure-ID shareable URL (#build=<base64>) — ready for Step 2 Firebase public build sharing!
+ * - Official built-in polarities & stance polarities loaded for BOTH Warframes and Weapons
+ * - Official 40-level weapon overlevel capacity (Kuva / Tenet / Coda / Paracesis: +2 rank per Forma up to Lv.40 / 80 cap)
+ * - Complete official DE Exilus (isUtility) coverage across Warframes, Primary, Secondary & Melee
+ * - Exact Pure-ID Melee Stance filtering via official compatibilityTags (*_STANCE / BAYONET)
+ * - Exports Pure-ID shareable URL (#build=<base64>)
  */
 export class BuildSimulatorView {
   constructor({ onInspectEntity, onToast }) {
@@ -27,6 +29,8 @@ export class BuildSimulatorView {
     this.capacityTextEl = document.getElementById('builder-capacity-text');
     this.capacityFillEl = document.getElementById('builder-capacity-fill');
     this.potatoBtn = document.getElementById('btn-builder-potato');
+    this.overlevelWrapEl = document.getElementById('builder-overlevel-wrap');
+    this.overlevelLabelEl = document.getElementById('builder-overlevel-label');
     this.topSlotsEl = document.getElementById('builder-top-slots');
     this.mainSlotsEl = document.getElementById('builder-main-slots');
     this.pickerTitleEl = document.getElementById('builder-picker-title');
@@ -41,13 +45,20 @@ export class BuildSimulatorView {
     this.mods = {};
     this.arcanes = {};
 
+    this.builtInPolarities = {
+      special: 'none',
+      exilus: 'none',
+      main: Array(8).fill('none'),
+    };
+
     // Current pure-ID build state
     this.state = {
       targetType: 'warframe', // 'warframe' | 'weapon'
       targetId: null,
-      potato: true, // Orokin Reactor / Catalyst installed (60 base capacity)
+      potato: true, // Orokin Reactor / Catalyst installed (x2 capacity)
+      overlevelForma: 0, // 0..5 for maxLevelCap === 40 weapons (Kuva/Tenet/Coda/Paracesis)
       slotPolarities: {
-        special: 'none', // aura or stance
+        special: 'none',
         exilus: 'none',
         main: Array(8).fill('none'),
       },
@@ -61,7 +72,6 @@ export class BuildSimulatorView {
       notes: '',
     };
 
-    // Active slot selected for picking a Mod/Arcane
     this.activePicker = { kind: 'main', index: 0 };
 
     this.bindEvents();
@@ -91,6 +101,20 @@ export class BuildSimulatorView {
     this.potatoBtn?.addEventListener('click', () => {
       this.state.potato = !this.state.potato;
       this.renderAll();
+    });
+
+    document.getElementById('btn-overlevel-dec')?.addEventListener('click', () => {
+      if (this.state.overlevelForma > 0) {
+        this.state.overlevelForma--;
+        this.renderAll();
+      }
+    });
+
+    document.getElementById('btn-overlevel-inc')?.addEventListener('click', () => {
+      if (this.state.overlevelForma < 5) {
+        this.state.overlevelForma++;
+        this.renderAll();
+      }
     });
 
     document.getElementById('btn-builder-clear')?.addEventListener('click', () => {
@@ -173,19 +197,17 @@ export class BuildSimulatorView {
     const map = this.state.targetType === 'warframe' ? this.warframes : this.weapons;
     const list = Object.values(map).sort((a, b) => (a.nameEn || '').localeCompare(b.nameEn || ''));
     this.targetSelectEl.innerHTML = list
-      .map((item) => `<option value="${item.id}">${item.nameTc}${item.nameTc !== item.nameEn ? ` (${item.nameEn})` : ''}</option>`)
+      .map((item) => {
+        const capTag = item.maxLevelCap > 30 ? ` [Lv.${item.maxLevelCap}]` : '';
+        return `<option value="${item.id}">${item.nameTc}${item.nameTc !== item.nameEn ? ` (${item.nameEn})` : ''}${capTag}</option>`;
+      })
       .join('');
   }
 
-  selectTarget(targetId) {
-    this.state.targetId = targetId;
-    this.state.slots = { special: null, exilus: null, main: Array(8).fill(null) };
-    this.state.arcanes = [null, null];
-
-    // Pre-populate built-in polarities from official Warframe data!
+  _extractBuiltInPolarities(targetType, targetId) {
     const pols = Array(8).fill('none');
     let specialPol = 'none';
-    if (this.state.targetType === 'warframe') {
+    if (targetType === 'warframe') {
       const wf = this.warframes[targetId];
       if (wf?.aura) specialPol = wf.aura.toLowerCase();
       if (Array.isArray(wf?.polarities)) {
@@ -193,9 +215,42 @@ export class BuildSimulatorView {
           pols[idx] = (p || 'none').toLowerCase();
         });
       }
+    } else {
+      const wpn = this.weapons[targetId];
+      if (wpn?.stancePolarity && wpn.stancePolarity !== 'none') {
+        specialPol = wpn.stancePolarity.toLowerCase();
+      }
+      if (Array.isArray(wpn?.polarities)) {
+        wpn.polarities.slice(0, 8).forEach((p, idx) => {
+          pols[idx] = (p || 'none').toLowerCase();
+        });
+      }
     }
+    return { special: specialPol, exilus: 'none', main: pols };
+  }
 
-    this.state.slotPolarities = { special: specialPol, exilus: 'none', main: pols };
+  selectTarget(targetId) {
+    this.state.targetId = targetId;
+    this.state.slots = { special: null, exilus: null, main: Array(8).fill(null) };
+    this.state.arcanes = [null, null];
+
+    const builtIn = this._extractBuiltInPolarities(this.state.targetType, targetId);
+    this.builtInPolarities = {
+      special: builtIn.special,
+      exilus: builtIn.exilus,
+      main: [...builtIn.main],
+    };
+    this.state.slotPolarities = {
+      special: builtIn.special,
+      exilus: builtIn.exilus,
+      main: [...builtIn.main],
+    };
+
+    // For Kuva / Tenet / Coda / Paracesis (maxLevelCap === 40), default to 5 Forma (Lv.40 / 80 cap)
+    // while letting the user dial 0..5 Forma in the toolbar!
+    const target = this.getTargetRecord();
+    this.state.overlevelForma = target?.maxLevelCap > 30 ? 5 : 0;
+
     this.activePicker = { kind: 'main', index: 0 };
     this.renderAll();
   }
@@ -215,8 +270,36 @@ export class BuildSimulatorView {
     return 'primary';
   }
 
+  countModifiedFormaSlots() {
+    let count = 0;
+    if (this.state.slotPolarities.special !== this.builtInPolarities.special) count++;
+    if (this.state.slotPolarities.exilus !== this.builtInPolarities.exilus) count++;
+    for (let i = 0; i < 8; i++) {
+      if (this.state.slotPolarities.main[i] !== this.builtInPolarities.main[i]) count++;
+    }
+    return count;
+  }
+
+  getEffectiveMaxRank() {
+    const target = this.getTargetRecord();
+    const maxCap = Number(target?.maxLevelCap || 30);
+    if (maxCap <= 30) {
+      return { maxRank: 30, effectiveForma: 0, isOverlevel: false, maxCap: 30 };
+    }
+    const maxFormaSteps = Math.max(0, Math.floor((maxCap - 30) / 2));
+    const effectiveForma = Math.min(maxFormaSteps, Math.max(0, Number(this.state.overlevelForma || 0)));
+    return {
+      maxRank: Math.min(maxCap, 30 + effectiveForma * 2),
+      effectiveForma,
+      maxFormaSteps,
+      isOverlevel: true,
+      maxCap,
+    };
+  }
+
   computeCapacitySummary() {
-    const baseCap = this.state.potato ? 60 : 30;
+    const { maxRank } = this.getEffectiveMaxRank();
+    const baseCap = this.state.potato ? maxRank * 2 : maxRank;
     let bonus = 0;
     let used = 0;
 
@@ -245,7 +328,7 @@ export class BuildSimulatorView {
     });
 
     const total = baseCap + bonus;
-    return { used, total, remaining: total - used, bonus };
+    return { used, total, remaining: total - used, bonus, maxRank };
   }
 
   cycleSlotPolarity(kind, index = 0) {
@@ -262,6 +345,15 @@ export class BuildSimulatorView {
     else if (kind === 'exilus') this.state.slotPolarities.exilus = nextPol;
     else this.state.slotPolarities.main[index] = nextPol;
 
+    // On 40-level weapons, if user Formas more slots than overlevelForma, bump overlevelForma automatically!
+    const target = this.getTargetRecord();
+    if (target?.maxLevelCap > 30) {
+      const modified = this.countModifiedFormaSlots();
+      if (modified > this.state.overlevelForma) {
+        this.state.overlevelForma = Math.min(5, modified);
+      }
+    }
+
     this.renderAll();
   }
 
@@ -272,7 +364,8 @@ export class BuildSimulatorView {
   }
 
   renderCapacityBar() {
-    const { used, total, remaining } = this.computeCapacitySummary();
+    const { used, total, remaining, maxRank } = this.computeCapacitySummary();
+    const { isOverlevel, effectiveForma, maxFormaSteps } = this.getEffectiveMaxRank();
     const isOver = remaining < 0;
     this.capacityTextEl.innerHTML = isOver
       ? `<span style="color:#f87171;font-weight:700;">容量超載 ${used} / ${total}（剩餘 ${remaining}）</span>`
@@ -281,8 +374,18 @@ export class BuildSimulatorView {
     this.capacityFillEl.style.width = `${pct}%`;
     this.capacityFillEl.classList.toggle('over-cap', isOver);
 
+    const potatoLabel = this.state.targetType === 'warframe' ? '反應爐' : '催化劑';
     this.potatoBtn.classList.toggle('active', this.state.potato);
-    this.potatoBtn.textContent = this.state.potato ? '⚡ 已裝反應爐／催化劑 (60)' : '未裝反應爐／催化劑 (30)';
+    this.potatoBtn.textContent = this.state.potato
+      ? `⚡ 已裝${potatoLabel} (${maxRank * 2})`
+      : `未裝${potatoLabel} (${maxRank})`;
+
+    if (this.overlevelWrapEl) {
+      this.overlevelWrapEl.classList.toggle('hidden', !isOverlevel);
+      if (isOverlevel && this.overlevelLabelEl) {
+        this.overlevelLabelEl.textContent = `★ 40級上限 · Lv.${maxRank}（${effectiveForma}/${maxFormaSteps} Forma）`;
+      }
+    }
   }
 
   _createSlotContainer({ title, kind, index = 0, polarity = 'none', isBonus = false, installed = null }) {
@@ -387,7 +490,6 @@ export class BuildSimulatorView {
 
     const group = this.getCompatibleSlotGroup();
 
-    // Top special slots: Aura (Warframe) or Stance (Melee), plus Exilus, plus Arcane(s)
     if (group === 'warframe') {
       this.topSlotsEl.appendChild(
         this._createSlotContainer({
@@ -425,7 +527,6 @@ export class BuildSimulatorView {
       this.topSlotsEl.appendChild(this._createArcaneSlot(1));
     }
 
-    // 8 Main Mod Slots (2x4 Grid)
     for (let i = 0; i < 8; i++) {
       this.mainSlotsEl.appendChild(
         this._createSlotContainer({
@@ -446,6 +547,21 @@ export class BuildSimulatorView {
     if (this.state.slots.exilus) ids.add(this.state.slots.exilus.modId);
     this.state.slots.main.forEach((s) => s && ids.add(s.modId));
     return ids;
+  }
+
+  /**
+   * Checks whether a mod locked to a specific named Warframe/Weapon (e.g. "Zephyr", "Rubico", "Ack & Brunt")
+   * is compatible with the currently selected target (including Prime / Kuva / Tenet / Coda / Vandal / Wraith / Prisma variants).
+   */
+  _matchesSpecificCompat(mod, target) {
+    if (!mod.specificCompatEn) return true;
+    if (!target?.nameEn) return false;
+    const req = mod.specificCompatEn.toLowerCase().trim();
+    const tgt = target.nameEn.toLowerCase().trim();
+    if (tgt === req) return true;
+    if (tgt.startsWith(`${req} `)) return true; // e.g., "zephyr prime" / "rubico prime"
+    if (tgt.endsWith(` ${req}`)) return true;   // e.g., "kuva drakgoon" / "tenet tetra" / "prisma tetra" / "secura penta"
+    return false;
   }
 
   renderPickerGrid() {
@@ -488,10 +604,20 @@ export class BuildSimulatorView {
     }
 
     // MOD Picker
+    const target = this.getTargetRecord();
+    const wpn = this.state.targetType === 'weapon' ? target : null;
+    const wpnTypeEn = (wpn?.typeEn || '').toLowerCase();
+    const isShotgun = wpnTypeEn.includes('shotgun');
+    const isSniper = wpnTypeEn.includes('sniper');
+    const isBow = wpnTypeEn === 'bow' || wpnTypeEn === 'crossbow';
+    const isTome = wpnTypeEn === 'tome' || (wpn?.id || '').includes('Grimoire');
+
     const slotLabel =
       kind === 'special'
         ? group === 'warframe'
           ? '光環 MOD'
+          : wpn?.typeTc
+          ? `架式 MOD（${wpn.typeTc}）`
           : '架式 MOD'
         : kind === 'exilus'
         ? '特殊功能 MOD'
@@ -499,21 +625,48 @@ export class BuildSimulatorView {
     this.pickerTitleEl.textContent = `挑選相容 ${slotLabel}`;
 
     const installedIds = this.getInstalledModIds();
-    const wpn = this.state.targetType === 'weapon' ? this.weapons[this.state.targetId] : null;
-    const isShotgun = wpn?.typeEn?.toLowerCase().includes('shotgun');
 
     const filtered = Object.values(this.mods)
       .filter((m) => {
         if (m.slotGroup !== group) return false;
+
+        // #03 Exact Melee Stance weapon-class matching via official DE compatibilityTags!
         if (kind === 'special') {
-          return group === 'warframe' ? m.slotKind === 'aura' : m.slotKind === 'stance';
+          if (group === 'warframe') return m.slotKind === 'aura';
+          if (m.slotKind !== 'stance') return false;
+          if (wpn?.stanceTag) {
+            return Array.isArray(m.compatibilityTags) && m.compatibilityTags.includes(wpn.stanceTag);
+          }
+          return true; // Zaw components without fixed stanceTag allow browsing stances
         }
+
         if (m.slotKind === 'aura' || m.slotKind === 'stance') return false;
+
+        // #02 Complete official Exilus filtering (Warframe + Primary + Secondary + Melee)
         if (kind === 'exilus' && !m.isExilus) return false;
+
+        // Specific Warframe/Weapon augment or Exilus lock check
+        if (!this._matchesSpecificCompat(m, target)) return false;
+
+        // Primary sub-class rules
         if (group === 'primary') {
-          if (isShotgun && m.compatTag === 'rifle') return false;
-          if (!isShotgun && m.compatTag === 'shotgun') return false;
+          if (m.compatTag === 'shotgun' && !isShotgun) return false;
+          if (m.compatTag === 'rifle' && isShotgun) return false;
+          if (m.compatTag === 'sniper' && !isSniper) return false;
+          if (m.compatTag === 'bow' && !isBow) return false;
+          // compatTag === 'primary_any' works on ALL primaries (Rifles, Shotguns, Bows, Snipers)
         }
+
+        // Secondary sub-class rules
+        if (group === 'secondary') {
+          if (m.compatTag === 'tome' && !isTome) return false;
+        }
+
+        // Melee sub-class rules
+        if (group === 'melee') {
+          if (m.compatTag === 'glaive' && wpn?.stanceTag !== 'GLAIVES_STANCE') return false;
+        }
+
         return true;
       })
       .filter((m) => {
@@ -521,6 +674,7 @@ export class BuildSimulatorView {
         return (
           m.nameTc.toLowerCase().includes(q) ||
           m.nameEn.toLowerCase().includes(q) ||
+          (m.compatNameTc || '').toLowerCase().includes(q) ||
           m.statsMaxTc.join(' ').toLowerCase().includes(q)
         );
       })
@@ -551,7 +705,6 @@ export class BuildSimulatorView {
           else if (kind === 'exilus') this.state.slots.exilus = payload;
           else {
             this.state.slots.main[index] = payload;
-            // Auto-advance to next empty main slot for silky fast building!
             const nextEmpty = this.state.slots.main.findIndex((s) => !s);
             if (nextEmpty >= 0) this.activePicker = { kind: 'main', index: nextEmpty };
           }
@@ -570,6 +723,7 @@ export class BuildSimulatorView {
       t: this.state.targetType,
       id: this.state.targetId,
       p: this.state.potato ? 1 : 0,
+      f: this.state.overlevelForma || 0,
       pol: this.state.slotPolarities,
       s: this.state.slots,
       a: this.state.arcanes,
@@ -585,7 +739,22 @@ export class BuildSimulatorView {
     this.populateTargetSelect();
     this.targetSelectEl.value = payload.id;
     this.state.targetId = payload.id;
+
+    const builtIn = this._extractBuiltInPolarities(this.state.targetType, payload.id);
+    this.builtInPolarities = {
+      special: builtIn.special,
+      exilus: builtIn.exilus,
+      main: [...builtIn.main],
+    };
+
+    const target = this.getTargetRecord();
     this.state.potato = Boolean(payload.p);
+    this.state.overlevelForma =
+      typeof payload.f === 'number'
+        ? Math.max(0, Math.min(5, payload.f))
+        : target?.maxLevelCap > 30
+        ? 5
+        : 0;
     this.state.slotPolarities = payload.pol || { special: 'none', exilus: 'none', main: Array(8).fill('none') };
     this.state.slots = payload.s || { special: null, exilus: null, main: Array(8).fill(null) };
     this.state.arcanes = payload.a || [null, null];

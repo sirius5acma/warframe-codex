@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles/tokens.css" />
   <link rel="stylesheet" href="./styles/app.css" />
-  <link rel="stylesheet" href="./styles/builder.css" />
+  <link rel="stylesheet" href="./styles/builder.css?v=20261213-p0" />
   <script src="https://cdn.jsdelivr.net/npm/force-graph@1.47.4/dist/force-graph.min.js"></script>
   <script type="importmap">
     {
@@ -300,6 +300,11 @@
           </div>
           <select id="builder-target-select" class="wf-select builder-target-select" aria-label="選擇裝備"></select>
           <button id="btn-builder-potato" class="wf-icon-btn active" type="button" title="切換是否安裝 Orokin 反應爐／催化劑">⚡ 已裝反應爐／催化劑 (60)</button>
+          <div id="builder-overlevel-wrap" class="builder-overlevel-wrap hidden" title="赤毒／信條／終幕／帕拉西斯等 40 級武器，每極化 1 次上限 +2（最高 Lv.40，裝催化劑上限 80）">
+            <span id="builder-overlevel-label" class="overlevel-label">★ Lv.40（5/5 Forma）</span>
+            <button id="btn-overlevel-dec" class="mod-rank-btn" type="button" title="減少 40 級極化次數">−</button>
+            <button id="btn-overlevel-inc" class="mod-rank-btn" type="button" title="增加 40 級極化次數">+</button>
+          </div>
         </div>
 
         <div class="builder-capacity-wrap">
@@ -345,6 +350,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="wf-toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/main.js?v=20261213-p0"></script>
 </body>
 </html>

@@ -2,9 +2,9 @@
  * Pure-ID Mods & Arcanes Builder
  * - Uses official DE Traditional Chinese translations via WFCD i18n/tc.json (keyed strictly by uniqueName)
  *   plus Public Export Plus ExportUpgrades.json + dict.tc.json
- * - Cleans Warframe inline UI/damage tags (<DT_*_COLOR>, <ENERGY>, <SHIELD>, <LINE_SEPARATOR>, etc.)
- * - Translates compatibility tags into Traditional Chinese
- * - Preserves official textless artwork (imageName), polarityId, rarityId, baseDrain, maxRank
+ * - Uses official ExportUpgrades.isUtility for complete Warframe & Weapon Exilus coverage (#02)
+ * - Preserves official compatibilityTags for exact Melee Stance weapon-class matching (#03)
+ * - Detects specific Warframe/Weapon augment & Exilus compat so gear-locked mods only show on matching gear
  */
 
 const EXCLUDED_MOD_TYPES = new Set([
@@ -28,22 +28,50 @@ const COMPAT_NAME_TC = {
   WARFRAME: '戰甲',
   AURA: '光環',
   RIFLE: '步槍',
-  'ASSAULT RIFLE': '步槍',
+  'RIFLE (NO AOE)': '步槍（非範圍）',
+  'ASSAULT RIFLE': '突擊步槍',
   SHOTGUN: '霰彈槍',
   SNIPER: '狙擊槍',
   BOW: '弓箭',
   LAUNCHER: '發射器',
+  UNIQUE: '特殊主武器',
   PRIMARY: '主武器',
   PISTOL: '手槍',
+  'PISTOL (NO AOE)': '手槍（非範圍）',
   SECONDARY: '次要武器',
   TOME: '魔典',
   MELEE: '近戰',
   STANCE: '架式',
   CLAWS: '利爪',
-  'THROWN MELEE': '投擲近戰',
+  'THROWN MELEE': '戰刃',
   DAGGER: '匕首',
+  DAGGERS: '匕首',
+  'DUAL DAGGERS': '雙匕首',
   SWORDS: '單手劍',
+  'DUAL SWORDS': '雙劍',
   'HEAVY BLADE': '巨刃',
+  NIKANAS: '侍刃',
+  'TWO-HANDED NIKANA': '雙手侍刃',
+  'DUAL NIKANAS': '雙侍刃',
+  POLEARMS: '長柄武器',
+  STAVES: '長棍',
+  HAMMERS: '戰錘',
+  SCYTHES: '鐮刀',
+  'HEAVY SCYTHE': '重型鐮刀',
+  GLAIVES: '戰刃',
+  GUNBLADE: '槍刃',
+  WHIPS: '長鞭',
+  'BLADE AND WHIP': '劍鞭',
+  'SWORD AND SHIELD': '劍盾',
+  TONFAS: '拐刃',
+  NUNCHAKU: '雙截棍',
+  RAPIERS: '細劍',
+  FISTS: '拳套',
+  SPARRING: '搏擊',
+  WARFANS: '戰扇',
+  MACHETES: '大砍刀',
+  'ASSAULT SAW': '突擊鋸',
+  BAYONET: '刺刀',
   COMPANION: '同伴',
   COMPANIONS: '同伴',
   BEAST: '野獸同伴',
@@ -63,6 +91,53 @@ const COMPAT_NAME_TC = {
   ANY: '通用',
 };
 
+// Generic DE ExportUpgrades.compat base class tails (NOT locked to a single named Warframe/Weapon)
+const GENERIC_COMPAT_TAILS = new Set([
+  'PlayerPowerSuit',
+  'LotusLongGun',
+  'LotusRifle',
+  'LotusAssaultRifle',
+  'LotusShotgun',
+  'LotusSniperRifle',
+  'LotusBow',
+  'LotusSpecialRifle',
+  'LotusWeapon',
+  'LotusPistol',
+  'LotusGrimoire',
+  'PlayerMeleeWeapon',
+  'LotusGlaiveWeaponBase',
+  'LotusDualDagger',
+  'LotusBeamWeapon',
+  'LotusCrossbow',
+]);
+
+const GENERIC_COMPAT_NAMES_UPPER = new Set([
+  'WARFRAME',
+  'AURA',
+  'PRIMARY',
+  'RIFLE',
+  'ASSAULT RIFLE',
+  'RIFLE (NO AOE)',
+  'SHOTGUN',
+  'SNIPER',
+  'BOW',
+  'LAUNCHER',
+  'UNIQUE',
+  'PISTOL',
+  'PISTOL (NO AOE)',
+  'SECONDARY',
+  'TOME',
+  'MELEE',
+  'THROWN MELEE',
+  'CLAWS',
+  'DAGGER',
+  'DAGGERS',
+  'SWORDS',
+  'HEAVY BLADE',
+  'STANCE',
+  'ANY',
+]);
+
 // Fallback translations ONLY for the ~4 Nightwave augments absent from upstream i18n/tc.json
 const FALLBACK_PHRASES = [
   [/If (\d+) pellets are headshots, increase Reload Speed by \+(\d+)% for (\d+)s\.?/gi, '若 $1 發彈丸命中頭部，裝填速度提高 +$2%，持續 $3 秒。'],
@@ -76,9 +151,6 @@ const FALLBACK_PHRASES = [
   [/\bfor (\d+(?:\.\d+)?)s\b/gi, '持續 $1 秒'],
 ];
 
-/**
- * Cleans official Warframe TC stat strings containing inline game UI tokens.
- */
 function cleanOfficialTcStatLine(raw) {
   let text = String(raw || '')
     .replace(/\r\n/g, '\n')
@@ -129,45 +201,116 @@ function dedupeStatLines(lines) {
 
 function translateCompatName(compatName, slotKind, slotGroup, i18n) {
   if (slotKind === 'aura') return '光環';
-  if (slotKind === 'stance') return '近戰架式';
   const raw = String(compatName || '').trim();
   if (!raw) {
     const fallbackGroup = { warframe: '戰甲', primary: '主武器', secondary: '次要武器', melee: '近戰', other: '通用' };
     return fallbackGroup[slotGroup] || 'MOD';
   }
   const upper = raw.toUpperCase();
-  if (COMPAT_NAME_TC[upper]) return COMPAT_NAME_TC[upper];
-  // Try official dictionary lookup (e.g. specific Warframe/weapon augment compat names like "Volt" or "Tigris")
+  if (COMPAT_NAME_TC[upper]) {
+    return slotKind === 'stance' ? `${COMPAT_NAME_TC[upper]}架式` : COMPAT_NAME_TC[upper];
+  }
   const resolved = i18n?.resolveByEnText(raw, false);
   if (resolved) return resolved;
   return raw;
 }
 
-function classifyModSlot(mod) {
-  const compat = (mod.compatName || '').toUpperCase();
+function classifyModSlot(mod, exp, isExilus) {
+  const compatRaw = String(exp?.compatName || mod.compatName || '').trim();
+  const compat = compatRaw.toUpperCase();
+  const expCompatPath = String(exp?.compat || '');
+  const expCompatTail = expCompatPath.split('/').pop() || '';
   const type = mod.type || '';
 
-  if (compat === 'AURA') return { slotGroup: 'warframe', slotKind: 'aura', compatTag: 'aura' };
-  if (type === 'Stance Mod') return { slotGroup: 'melee', slotKind: 'stance', compatTag: 'stance' };
-
-  if (type === 'Warframe Mod' || compat === 'WARFRAME') {
-    return { slotGroup: 'warframe', slotKind: mod.isExilus ? 'exilus' : 'normal', compatTag: 'warframe' };
+  if (compat === 'AURA' || exp?.type === 'AURA') {
+    return { slotGroup: 'warframe', slotKind: 'aura', compatTag: 'aura', specificCompatEn: null };
   }
-  if (type === 'Shotgun Mod' || compat === 'SHOTGUN') {
-    return { slotGroup: 'primary', slotKind: mod.isExilus ? 'exilus' : 'normal', compatTag: 'shotgun' };
-  }
-  if (type === 'Primary Mod' || ['RIFLE', 'ASSAULT RIFLE', 'SNIPER', 'BOW', 'LAUNCHER', 'PRIMARY'].includes(compat)) {
-    const tag = compat === 'SNIPER' ? 'sniper' : compat === 'BOW' ? 'bow' : 'rifle';
-    return { slotGroup: 'primary', slotKind: mod.isExilus ? 'exilus' : 'normal', compatTag: tag };
-  }
-  if (type === 'Secondary Mod' || ['PISTOL', 'SECONDARY', 'TOME'].includes(compat)) {
-    return { slotGroup: 'secondary', slotKind: mod.isExilus ? 'exilus' : 'normal', compatTag: 'pistol' };
-  }
-  if (type === 'Melee Mod' || ['MELEE', 'CLAWS', 'THROWN MELEE', 'DAGGER', 'SWORDS', 'HEAVY BLADE'].includes(compat)) {
-    return { slotGroup: 'melee', slotKind: mod.isExilus ? 'exilus' : 'normal', compatTag: 'melee' };
+  if (type === 'Stance Mod' || exp?.type === 'STANCE') {
+    return { slotGroup: 'melee', slotKind: 'stance', compatTag: 'stance', specificCompatEn: null };
   }
 
-  return { slotGroup: 'other', slotKind: 'normal', compatTag: (mod.compatName || 'other').toLowerCase() };
+  // Catch Parazon / Melee mods accidentally tagged under Warframe Mod by WFCD
+  if (expCompatTail === 'TnHackingDeviceWeapon' || compat === 'PARAZON') {
+    return { slotGroup: 'other', slotKind: 'normal', compatTag: 'parazon', specificCompatEn: null };
+  }
+  if (expCompatTail === 'PlayerMeleeWeapon' || expCompatTail === 'LotusGlaiveWeaponBase') {
+    const tag = expCompatTail === 'LotusGlaiveWeaponBase' || compat === 'THROWN MELEE' ? 'glaive' : 'melee';
+    return { slotGroup: 'melee', slotKind: isExilus ? 'exilus' : 'normal', compatTag: tag, specificCompatEn: null };
+  }
+
+  // Determine whether this mod is locked to a specific named Warframe or Weapon (e.g. "Zephyr", "Rubico", "Ack & Brunt")
+  const isSpecific =
+    Boolean(compatRaw) &&
+    !GENERIC_COMPAT_NAMES_UPPER.has(compat) &&
+    (!expCompatTail || !GENERIC_COMPAT_TAILS.has(expCompatTail));
+  const specificCompatEn = isSpecific ? compatRaw : null;
+
+  if (type === 'Warframe Mod' || compat === 'WARFRAME' || exp?.type === 'WARFRAME') {
+    return {
+      slotGroup: 'warframe',
+      slotKind: isExilus ? 'exilus' : 'normal',
+      compatTag: 'warframe',
+      specificCompatEn,
+    };
+  }
+  if (type === 'Shotgun Mod' || compat === 'SHOTGUN' || expCompatTail === 'LotusShotgun') {
+    return {
+      slotGroup: 'primary',
+      slotKind: isExilus ? 'exilus' : 'normal',
+      compatTag: 'shotgun',
+      specificCompatEn,
+    };
+  }
+  if (
+    type === 'Primary Mod' ||
+    exp?.type === 'PRIMARY' ||
+    ['PRIMARY', 'RIFLE', 'ASSAULT RIFLE', 'RIFLE (NO AOE)', 'SNIPER', 'BOW', 'LAUNCHER', 'UNIQUE'].includes(compat)
+  ) {
+    let tag = 'rifle';
+    if (compat === 'PRIMARY' || expCompatTail === 'LotusLongGun' || compat === 'UNIQUE') tag = 'primary_any';
+    else if (compat === 'SNIPER' || expCompatTail === 'LotusSniperRifle') tag = 'sniper';
+    else if (compat === 'BOW' || expCompatTail === 'LotusBow') tag = 'bow';
+    else if (compat === 'SHOTGUN') tag = 'shotgun';
+    return {
+      slotGroup: 'primary',
+      slotKind: isExilus ? 'exilus' : 'normal',
+      compatTag: tag,
+      specificCompatEn,
+    };
+  }
+  if (
+    type === 'Secondary Mod' ||
+    exp?.type === 'SECONDARY' ||
+    ['PISTOL', 'PISTOL (NO AOE)', 'SECONDARY', 'TOME'].includes(compat)
+  ) {
+    const tag = compat === 'TOME' || expCompatTail === 'LotusGrimoire' ? 'tome' : 'pistol';
+    return {
+      slotGroup: 'secondary',
+      slotKind: isExilus ? 'exilus' : 'normal',
+      compatTag: tag,
+      specificCompatEn,
+    };
+  }
+  if (
+    type === 'Melee Mod' ||
+    exp?.type === 'MELEE' ||
+    ['MELEE', 'CLAWS', 'THROWN MELEE', 'DAGGER', 'SWORDS', 'HEAVY BLADE'].includes(compat)
+  ) {
+    const tag = compat === 'THROWN MELEE' ? 'glaive' : 'melee';
+    return {
+      slotGroup: 'melee',
+      slotKind: isExilus ? 'exilus' : 'normal',
+      compatTag: tag,
+      specificCompatEn,
+    };
+  }
+
+  return {
+    slotGroup: 'other',
+    slotKind: 'normal',
+    compatTag: compatRaw.toLowerCase() || 'other',
+    specificCompatEn,
+  };
 }
 
 function classifyArcaneGroup(arcane) {
@@ -217,14 +360,16 @@ export function buildModsAndArcanes({ wfcdMods, wfcdArcanes, wfcdI18nTc, exportU
     const tcEntry = i18nTc[mod.uniqueName] || null;
     const exp = exportUpgrades?.[mod.uniqueName] || null;
 
-    // Pure-ID official Traditional Chinese name resolution
+    // Official DE ExportUpgrades.isUtility covers ALL Warframe AND Weapon Exilus mods!
+    const isExilus = Boolean(mod.isExilus || exp?.isUtility);
+
     const nameTc =
       tcEntry?.name ||
       (exp?.name ? i18n.resolveLangKey(exp.name, mod.name) : null) ||
       i18n.resolveByEnText(mod.name, false) ||
       mod.name;
 
-    const { slotGroup, slotKind, compatTag } = classifyModSlot(mod);
+    const { slotGroup, slotKind, compatTag, specificCompatEn } = classifyModSlot(mod, exp, isExilus);
     const dedupeKey = `${slotGroup}::${mod.name.toLowerCase()}`;
     if (seenModNameAndGroup.has(dedupeKey)) continue;
     seenModNameAndGroup.add(dedupeKey);
@@ -233,7 +378,9 @@ export function buildModsAndArcanes({ wfcdMods, wfcdArcanes, wfcdI18nTc, exportU
     const baseDrain = Math.abs(Number(mod.baseDrain ?? exp?.baseDrain ?? 0));
     const polarityId = (mod.polarity || 'none').toLowerCase();
     const rarityId = (mod.rarity || exp?.rarity || 'common').toLowerCase();
-    const compatNameTc = translateCompatName(mod.compatName, slotKind, slotGroup, i18n);
+    const compatNameRaw = exp?.compatName || mod.compatName || '';
+    const compatNameTc = translateCompatName(compatNameRaw, slotKind, slotGroup, i18n);
+    const compatibilityTags = Array.isArray(exp?.compatibilityTags) ? exp.compatibilityTags : [];
 
     // Prefer 100% official DE Traditional Chinese levelStats from i18n/tc.json!
     let rankStatsTc = [];
@@ -262,9 +409,11 @@ export function buildModsAndArcanes({ wfcdMods, wfcdArcanes, wfcdI18nTc, exportU
       slotGroup,
       slotKind,
       compatTag,
-      compatName: mod.compatName || '',
+      compatName: compatNameRaw,
       compatNameTc,
-      isExilus: Boolean(mod.isExilus),
+      specificCompatEn,
+      compatibilityTags,
+      isExilus,
       polarityId,
       rarityId,
       baseDrain,
@@ -276,10 +425,9 @@ export function buildModsAndArcanes({ wfcdMods, wfcdArcanes, wfcdI18nTc, exportU
     };
   }
 
-  // 2. Build Arcanes Index (100% official DE Traditional Chinese via i18n/tc.json!)
+  // 2. Build Arcanes Index
   for (const arc of wfcdArcanes || []) {
     if (!arc?.uniqueName || !arc?.name) continue;
-    // Skip internal listener helper records that have no stats (e.g., NoCostCastChanceAbility1..4Listener)
     if (arc.uniqueName.includes('Listener') && (!arc.levelStats || arc.levelStats.length === 0)) continue;
     if (arcanesIndex[arc.uniqueName]) continue;
 

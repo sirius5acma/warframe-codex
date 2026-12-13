@@ -122,6 +122,7 @@ async function main() {
     wfcdPrimary: fetched.wfcdPrimary.data,
     wfcdSecondary: fetched.wfcdSecondary.data,
     wfcdMelee: fetched.wfcdMelee.data,
+    exportWeapons: fetched.exportWeapons.data,
     relicIndex: relicsRes.relicIndex,
     i18n,
   });
