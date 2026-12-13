@@ -21,6 +21,7 @@ export class CatalogAndOmniboxController {
     this.titleEl = document.getElementById('catalog-title');
     this.countEl = document.getElementById('catalog-count');
     this.searchEl = document.getElementById('catalog-search-input');
+    this.searchClearEl = document.getElementById('catalog-search-clear');
     this.primaryFiltersEl = document.getElementById('catalog-primary-filters');
     this.secondaryFiltersEl = document.getElementById('catalog-secondary-filters');
     this.gridEl = document.getElementById('catalog-grid');
@@ -96,7 +97,17 @@ export class CatalogAndOmniboxController {
       if (e.target === this.backdrop) this.closeCatalog();
     });
 
-    this.searchEl.addEventListener('input', () => this.renderCatalogGrid());
+    this.searchEl.addEventListener('input', () => {
+      this.searchClearEl?.classList.toggle('hidden', !this.searchEl.value);
+      this.renderCatalogGrid();
+    });
+
+    this.searchClearEl?.addEventListener('click', () => {
+      this.searchEl.value = '';
+      this.searchClearEl.classList.add('hidden');
+      this.renderCatalogGrid();
+      this.searchEl.focus();
+    });
   }
 
   isCatalogOpen() {
@@ -113,6 +124,7 @@ export class CatalogAndOmniboxController {
     this.primaryFilter = 'all';
     this.secondaryFilter = 'all';
     this.searchEl.value = '';
+    this.searchClearEl?.classList.add('hidden');
 
     this.backdrop.classList.add('open');
     this.backdrop.setAttribute('aria-hidden', 'false');

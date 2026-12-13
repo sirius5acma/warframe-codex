@@ -238,16 +238,63 @@ body.inspector-open .hud-top-bar {
 .omnibox-clear {
   position: absolute;
   right: 8px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
   background: transparent;
   border: none;
   color: var(--text-muted);
   cursor: pointer;
   font-size: 13px;
-  padding: 4px;
+  line-height: 1;
+  transition: color 0.15s ease, background 0.15s ease;
 }
 
 .omnibox-clear:hover {
   color: var(--text-main);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Unified clearable search wrapper (#04) */
+.search-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.search-input-wrap .wf-input {
+  width: 100%;
+  padding-right: 34px;
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  transition: color 0.15s ease, background 0.15s ease;
+  z-index: 2;
+}
+
+.search-clear-btn:hover {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .omnibox-results {
@@ -1214,6 +1261,10 @@ body.steel-path .btn-steel {
   padding: 12px 20px;
   background: rgba(6, 10, 19, 0.56);
   border-bottom: 1px solid rgba(217, 184, 120, 0.14);
+}
+
+.catalog-search-wrap {
+  max-width: 280px;
 }
 
 .catalog-search {

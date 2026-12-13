@@ -2,9 +2,9 @@ import { dataStore } from './core/data-store.js';
 import { getFactionSvgMarkup } from './views/icons.js';
 import { StarChart3DView } from './views/starchart-3d.js';
 import { LinkGraphView } from './views/link-graph.js';
-import { InspectorView } from './views/inspector.js?v=20261213-p0b';
-import { CatalogAndOmniboxController } from './views/catalog.js?v=20261213-p0b';
-import { BuildSimulatorView } from './views/builder.js?v=20261213-p0c';
+import { InspectorView } from './views/inspector.js?v=20261213-p1';
+import { CatalogAndOmniboxController } from './views/catalog.js?v=20261213-p1';
+import { BuildSimulatorView } from './views/builder.js?v=20261213-p1b';
 
 let appMode = 'starchart'; // 'starchart' | 'graph'
 let starChart = null;

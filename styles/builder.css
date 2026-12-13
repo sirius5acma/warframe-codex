@@ -482,8 +482,156 @@
   flex-wrap: wrap;
 }
 
-.builder-target-select {
-  width: 260px;
+/* #05 Searchable Target Equipment Combobox */
+.target-combo {
+  position: relative;
+  width: 310px;
+  max-width: 100%;
+}
+
+.target-combo-input-wrap .target-combo-input {
+  padding-right: 58px;
+  font-weight: 500;
+}
+
+.target-combo-input-wrap .search-clear-btn {
+  right: 30px;
+}
+
+.target-combo-chevron {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--wf-gold-dim);
+  cursor: pointer;
+  font-size: 13px;
+  border-radius: 4px;
+  transition: color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+  z-index: 2;
+}
+
+.target-combo-chevron:hover {
+  color: var(--wf-gold);
+  background: rgba(217, 184, 120, 0.12);
+}
+
+.target-combo.open .target-combo-chevron {
+  transform: translateY(-50%) rotate(180deg);
+  color: var(--wf-cyan);
+}
+
+.target-combo-dropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  min-width: 330px;
+  max-height: 360px;
+  overflow-y: auto;
+  background: rgba(8, 13, 25, 0.98);
+  border: 1px solid rgba(110, 231, 249, 0.45);
+  border-radius: 4px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78);
+  z-index: 90;
+  padding: 4px;
+}
+
+.target-combo-count {
+  padding: 5px 10px 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  border-bottom: 1px solid rgba(217, 184, 120, 0.14);
+  margin-bottom: 3px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.target-combo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.target-combo-item:hover,
+.target-combo-item.highlighted {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(110, 231, 249, 0.32);
+}
+
+.target-combo-item.selected {
+  background: rgba(217, 184, 120, 0.14);
+  border-color: rgba(217, 184, 120, 0.45);
+}
+
+.target-combo-item-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.target-combo-item-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.target-combo-item-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.target-combo-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.target-combo-badge {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(217, 184, 120, 0.28);
+  color: var(--text-dim);
+  background: rgba(15, 23, 42, 0.8);
+  white-space: nowrap;
+}
+
+.target-combo-badge.lv40 {
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.15);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.target-combo-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
 
 .builder-overlevel-wrap {

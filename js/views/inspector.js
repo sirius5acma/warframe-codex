@@ -300,7 +300,10 @@ export class InspectorView {
     nodesSec.className = 'section-block';
     nodesSec.innerHTML = `
       <div class="section-label"><span>星區任務節點</span><span class="count-pill" id="ins-node-count">${nodes.length}</span></div>
-      <input id="ins-node-search" class="wf-input" type="text" placeholder="篩選此星域節點或任務類型..." value="${this.planetNodeSearch}" autocomplete="off" />
+      <div class="search-input-wrap">
+        <input id="ins-node-search" class="wf-input" type="text" placeholder="篩選此星域節點或任務類型..." value="${this.planetNodeSearch}" autocomplete="off" />
+        <button id="ins-node-search-clear" class="search-clear-btn${this.planetNodeSearch ? '' : ' hidden'}" type="button" aria-label="清除節點搜尋" title="清除搜尋">✕</button>
+      </div>
       <div class="filter-tabs" id="ins-node-filters">
         <button type="button" class="filter-tab ${this.planetNodeFilter === 'all' ? 'active' : ''}" data-filter="all">全部</button>
         <button type="button" class="filter-tab ${this.planetNodeFilter === 'endless' ? 'active' : ''}" data-filter="endless">無盡</button>
@@ -392,9 +395,19 @@ export class InspectorView {
       });
     };
 
-    nodesSec.querySelector('#ins-node-search').addEventListener('input', (e) => {
+    const nodeSearchInput = nodesSec.querySelector('#ins-node-search');
+    const nodeSearchClear = nodesSec.querySelector('#ins-node-search-clear');
+    nodeSearchInput.addEventListener('input', (e) => {
       this.planetNodeSearch = e.target.value;
+      nodeSearchClear?.classList.toggle('hidden', !this.planetNodeSearch);
       renderFilteredNodes();
+    });
+    nodeSearchClear?.addEventListener('click', () => {
+      this.planetNodeSearch = '';
+      nodeSearchInput.value = '';
+      nodeSearchClear.classList.add('hidden');
+      renderFilteredNodes();
+      nodeSearchInput.focus();
     });
     nodesSec.querySelectorAll('#ins-node-filters .filter-tab').forEach((btn) => {
       btn.addEventListener('click', () => {

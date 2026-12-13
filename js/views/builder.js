@@ -45,7 +45,11 @@ export class BuildSimulatorView {
 
     this.backdropEl = document.getElementById('builder-backdrop');
     this.leftPaneEl = this.backdropEl?.querySelector('.builder-left');
-    this.targetSelectEl = document.getElementById('builder-target-select');
+    this.targetComboEl = document.getElementById('builder-target-combo');
+    this.targetSearchEl = document.getElementById('builder-target-search');
+    this.targetClearEl = document.getElementById('builder-target-clear');
+    this.targetToggleEl = document.getElementById('builder-target-toggle');
+    this.targetDropdownEl = document.getElementById('builder-target-dropdown');
     this.targetTypeTabs = document.querySelectorAll('#builder-type-tabs .filter-tab');
     this.capacityTextEl = document.getElementById('builder-capacity-text');
     this.capacityFillEl = document.getElementById('builder-capacity-fill');
@@ -56,6 +60,7 @@ export class BuildSimulatorView {
     this.mainSlotsEl = document.getElementById('builder-main-slots');
     this.pickerTitleEl = document.getElementById('builder-picker-title');
     this.pickerSearchEl = document.getElementById('builder-picker-search');
+    this.pickerClearEl = document.getElementById('builder-picker-clear');
     this.pickerGridEl = document.getElementById('builder-picker-grid');
     this.titleInputEl = document.getElementById('builder-build-title');
     this.notesInputEl = document.getElementById('builder-build-notes');
@@ -65,6 +70,13 @@ export class BuildSimulatorView {
     this.weapons = {};
     this.mods = {};
     this.arcanes = {};
+
+    // #05 Searchable Target Combobox state
+    this.targetList = [];
+    this.filteredTargets = [];
+    this.targetDropdownOpen = false;
+    this.targetHighlightIdx = -1;
+    this.targetQueryDirty = false;
 
     this.builtInPolarities = {
       special: 'none',
@@ -110,12 +122,102 @@ export class BuildSimulatorView {
         this.state.targetType = nextType;
         this.targetTypeTabs.forEach((b) => b.classList.toggle('active', b === btn));
         this.populateTargetSelect();
-        this.selectTarget(this.targetSelectEl.value);
+        this.closeTargetDropdown({ restoreLabel: false });
+        const firstId = this.targetList[0]?.id;
+        if (firstId) this.selectTarget(firstId);
       });
     });
 
-    this.targetSelectEl?.addEventListener('change', () => {
-      this.selectTarget(this.targetSelectEl.value);
+    // #05 Searchable Target Equipment Combobox events
+    this.targetSearchEl?.addEventListener('focus', () => {
+      if (!this.targetDropdownOpen) {
+        this.targetQueryDirty = false;
+        this.targetSearchEl.select();
+        this.openTargetDropdown({ showAll: true });
+      }
+    });
+
+    this.targetSearchEl?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!this.targetDropdownOpen) {
+        this.targetQueryDirty = false;
+        this.targetSearchEl.select();
+        this.openTargetDropdown({ showAll: true });
+      }
+    });
+
+    this.targetSearchEl?.addEventListener('input', () => {
+      this.targetQueryDirty = true;
+      this.targetClearEl?.classList.toggle('hidden', !this.targetSearchEl.value);
+      this.openTargetDropdown({ showAll: false });
+    });
+
+    this.targetSearchEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (!this.targetDropdownOpen) {
+          this.openTargetDropdown({ showAll: !this.targetQueryDirty });
+        } else if (this.filteredTargets.length > 0) {
+          this.targetHighlightIdx = (this.targetHighlightIdx + 1) % this.filteredTargets.length;
+          this._syncTargetHighlight();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (this.targetDropdownOpen && this.filteredTargets.length > 0) {
+          this.targetHighlightIdx =
+            (this.targetHighlightIdx - 1 + this.filteredTargets.length) % this.filteredTargets.length;
+          this._syncTargetHighlight();
+        }
+      } else if (e.key === 'Enter') {
+        if (this.targetDropdownOpen && this.filteredTargets.length > 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          const chosen = this.filteredTargets[Math.max(0, this.targetHighlightIdx)] || this.filteredTargets[0];
+          if (chosen) {
+            this.selectTarget(chosen.id);
+            this.closeTargetDropdown({ restoreLabel: true });
+            this.targetSearchEl.blur();
+          }
+        }
+      } else if (e.key === 'Escape') {
+        if (this.targetDropdownOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.closeTargetDropdown({ restoreLabel: true });
+          this.targetSearchEl.blur();
+        }
+      }
+    });
+
+    this.targetClearEl?.addEventListener('mousedown', (e) => e.preventDefault());
+    this.targetClearEl?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.targetSearchEl.value = '';
+      this.targetQueryDirty = true;
+      this.targetClearEl.classList.add('hidden');
+      this.openTargetDropdown({ showAll: true });
+      this.targetSearchEl.focus();
+    });
+
+    this.targetToggleEl?.addEventListener('mousedown', (e) => e.preventDefault());
+    this.targetToggleEl?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.targetDropdownOpen) {
+        this.closeTargetDropdown({ restoreLabel: true });
+      } else {
+        this.targetQueryDirty = false;
+        this.openTargetDropdown({ showAll: true });
+        this.targetSearchEl.focus();
+        this.targetSearchEl.select();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (this.targetDropdownOpen && this.targetComboEl && !this.targetComboEl.contains(e.target)) {
+        this.closeTargetDropdown({ restoreLabel: true });
+      }
     });
 
     this.potatoBtn?.addEventListener('click', () => {
@@ -148,7 +250,19 @@ export class BuildSimulatorView {
       this.copyShareLink();
     });
 
-    this.pickerSearchEl?.addEventListener('input', () => this.renderPickerGrid({ resetScroll: true }));
+    // #04 Picker search + clear button
+    this.pickerSearchEl?.addEventListener('input', () => {
+      this.pickerClearEl?.classList.toggle('hidden', !this.pickerSearchEl.value);
+      this.renderPickerGrid({ resetScroll: true });
+    });
+
+    this.pickerClearEl?.addEventListener('click', () => {
+      this.pickerSearchEl.value = '';
+      this.pickerClearEl.classList.add('hidden');
+      this.renderPickerGrid({ resetScroll: true });
+      this.pickerSearchEl.focus();
+    });
+
     this.titleInputEl?.addEventListener('input', () => { this.state.title = this.titleInputEl.value; });
     this.notesInputEl?.addEventListener('input', () => { this.state.notes = this.notesInputEl.value; });
   }
@@ -158,6 +272,7 @@ export class BuildSimulatorView {
   }
 
   close() {
+    this.closeTargetDropdown({ restoreLabel: true });
     this.backdropEl?.classList.remove('open');
     this.backdropEl?.setAttribute('aria-hidden', 'true');
   }
@@ -190,13 +305,12 @@ export class BuildSimulatorView {
       this.state.targetType = targetType;
       this.targetTypeTabs.forEach((b) => b.classList.toggle('active', b.dataset.btype === targetType));
       this.populateTargetSelect();
-      this.targetSelectEl.value = targetId;
       this.selectTarget(targetId);
     } else if (targetType && targetType !== this.state.targetType) {
       this.state.targetType = targetType;
       this.targetTypeTabs.forEach((b) => b.classList.toggle('active', b.dataset.btype === targetType));
       this.populateTargetSelect();
-      const firstId = this.targetSelectEl.value;
+      const firstId = this.targetList[0]?.id;
       if (firstId) this.selectTarget(firstId);
     } else if (!this.state.targetId) {
       this.state.targetType = targetType || 'warframe';
@@ -205,23 +319,167 @@ export class BuildSimulatorView {
       const defaultId =
         this.state.targetType === 'warframe' && this.warframes['/Lotus/Powersuits/Volt/VoltPrime']
           ? '/Lotus/Powersuits/Volt/VoltPrime'
-          : this.targetSelectEl.value;
-      this.targetSelectEl.value = defaultId;
-      this.selectTarget(defaultId);
+          : this.targetList[0]?.id;
+      if (defaultId) this.selectTarget(defaultId);
     } else {
+      this.syncTargetInputLabel();
       this.renderAll();
     }
   }
 
+  _formatTargetLabel(item) {
+    if (!item) return '';
+    const enPart = item.nameTc !== item.nameEn ? ` (${item.nameEn})` : '';
+    const capPart = item.maxLevelCap > 30 ? ` [Lv.${item.maxLevelCap}]` : '';
+    return `${item.nameTc}${enPart}${capPart}`;
+  }
+
+  syncTargetInputLabel() {
+    if (!this.targetSearchEl) return;
+    const item = this.getTargetRecord();
+    const label = this._formatTargetLabel(item);
+    this.targetSearchEl.value = label;
+    this.targetSearchEl.placeholder =
+      this.state.targetType === 'warframe'
+        ? '搜尋戰甲中英文名稱（例：Volt、Kullervo）...'
+        : '搜尋武器中英文名稱或類型（例：布拉瑪、侍刃、弓）...';
+    this.targetClearEl?.classList.toggle('hidden', !label);
+  }
+
   populateTargetSelect() {
     const map = this.state.targetType === 'warframe' ? this.warframes : this.weapons;
-    const list = Object.values(map).sort((a, b) => (a.nameEn || '').localeCompare(b.nameEn || ''));
-    this.targetSelectEl.innerHTML = list
-      .map((item) => {
-        const capTag = item.maxLevelCap > 30 ? ` [Lv.${item.maxLevelCap}]` : '';
-        return `<option value="${item.id}">${item.nameTc}${item.nameTc !== item.nameEn ? ` (${item.nameEn})` : ''}${capTag}</option>`;
-      })
-      .join('');
+    this.targetList = Object.values(map).sort((a, b) => (a.nameEn || '').localeCompare(b.nameEn || ''));
+    this.filteredTargets = this.targetList;
+  }
+
+  openTargetDropdown({ showAll = false } = {}) {
+    if (!this.targetDropdownEl) return;
+    this.targetDropdownOpen = true;
+    this.targetComboEl?.classList.add('open');
+    this.targetSearchEl?.setAttribute('aria-expanded', 'true');
+    this.targetDropdownEl.classList.remove('hidden');
+    const query = showAll ? '' : (this.targetSearchEl?.value || '').trim();
+    this.renderTargetDropdown(query);
+  }
+
+  closeTargetDropdown({ restoreLabel = true } = {}) {
+    this.targetDropdownOpen = false;
+    this.targetQueryDirty = false;
+    this.targetHighlightIdx = -1;
+    this.targetComboEl?.classList.remove('open');
+    this.targetSearchEl?.setAttribute('aria-expanded', 'false');
+    this.targetDropdownEl?.classList.add('hidden');
+    if (restoreLabel) this.syncTargetInputLabel();
+  }
+
+  renderTargetDropdown(rawQuery = '') {
+    if (!this.targetDropdownEl) return;
+    const q = rawQuery.trim().toLowerCase();
+    const isWeapon = this.state.targetType === 'weapon';
+
+    let matches = this.targetList;
+    if (q) {
+      matches = this.targetList
+        .filter((item) => {
+          const hay = `${item.nameTc || ''} ${item.nameEn || ''} ${item.categoryTc || ''} ${item.typeTc || ''} ${item.typeEn || ''}`.toLowerCase();
+          return hay.includes(q);
+        })
+        .sort((a, b) => {
+          const aTc = (a.nameTc || '').toLowerCase();
+          const bTc = (b.nameTc || '').toLowerCase();
+          const aEn = (a.nameEn || '').toLowerCase();
+          const bEn = (b.nameEn || '').toLowerCase();
+          const aStarts = aTc.startsWith(q) || aEn.startsWith(q) ? 0 : 1;
+          const bStarts = bTc.startsWith(q) || bEn.startsWith(q) ? 0 : 1;
+          if (aStarts !== bStarts) return aStarts - bStarts;
+          return aEn.localeCompare(bEn);
+        });
+    }
+
+    this.filteredTargets = matches;
+    const selectedIdx = matches.findIndex((item) => item.id === this.state.targetId);
+    this.targetHighlightIdx = q ? (matches.length > 0 ? 0 : -1) : selectedIdx;
+
+    const frag = document.createDocumentFragment();
+    const countRow = document.createElement('div');
+    countRow.className = 'target-combo-count';
+    countRow.innerHTML = `<span>${isWeapon ? '軍械庫武器' : '戰甲清單'}：共 ${matches.length} 項</span><span>↑↓ 選擇 · Enter 確認</span>`;
+    frag.appendChild(countRow);
+
+    if (matches.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'target-combo-empty';
+      empty.textContent = `找不到符合「${rawQuery}」的${isWeapon ? '武器' : '戰甲'}`;
+      frag.appendChild(empty);
+      this.targetDropdownEl.replaceChildren(frag);
+      return;
+    }
+
+    const renderLimit = q ? 120 : matches.length;
+    matches.slice(0, renderLimit).forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = 'target-combo-item';
+      row.setAttribute('role', 'option');
+      row.dataset.id = item.id;
+      row.dataset.idx = String(idx);
+      const isSelected = item.id === this.state.targetId;
+      if (isSelected) row.classList.add('selected');
+      if (idx === this.targetHighlightIdx) row.classList.add('highlighted');
+
+      const showSub = item.nameTc !== item.nameEn;
+      const typeBadge = isWeapon
+        ? [item.categoryTc, item.typeTc].filter(Boolean).join(' · ')
+        : item.variantId === 'prime'
+        ? 'Prime'
+        : item.variantId === 'umbra'
+        ? 'Umbra'
+        : '一般';
+
+      row.innerHTML = `
+        <div class="target-combo-item-main">
+          <div class="target-combo-item-title">${item.nameTc}</div>
+          ${showSub ? `<div class="target-combo-item-sub">${item.nameEn}</div>` : ''}
+        </div>
+        <div class="target-combo-badges">
+          ${item.maxLevelCap > 30 ? `<span class="target-combo-badge lv40">Lv.${item.maxLevelCap}</span>` : ''}
+          ${typeBadge ? `<span class="target-combo-badge">${typeBadge}</span>` : ''}
+        </div>
+      `;
+
+      row.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+      });
+
+      row.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.selectTarget(item.id);
+        this.closeTargetDropdown({ restoreLabel: true });
+        this.targetSearchEl?.blur();
+      });
+
+      frag.appendChild(row);
+    });
+
+    this.targetDropdownEl.replaceChildren(frag);
+
+    if (!q && selectedIdx >= 0) {
+      const selEl = this.targetDropdownEl.querySelector('.target-combo-item.selected');
+      selEl?.scrollIntoView({ block: 'nearest' });
+    } else {
+      this.targetDropdownEl.scrollTop = 0;
+    }
+  }
+
+  _syncTargetHighlight() {
+    if (!this.targetDropdownEl) return;
+    const rows = this.targetDropdownEl.querySelectorAll('.target-combo-item');
+    rows.forEach((row) => {
+      const idx = Number(row.dataset.idx);
+      const active = idx === this.targetHighlightIdx;
+      row.classList.toggle('highlighted', active);
+      if (active) row.scrollIntoView({ block: 'nearest' });
+    });
   }
 
   _extractBuiltInPolarities(targetType, targetId) {
@@ -269,6 +527,7 @@ export class BuildSimulatorView {
     const target = this.getTargetRecord();
     this.state.overlevelForma = target?.maxLevelCap > 30 ? 5 : 0;
 
+    this.syncTargetInputLabel();
     this.activePicker = { kind: 'main', index: 0 };
     if (this.leftPaneEl) this.leftPaneEl.scrollTop = 0;
     this.renderAll({ resetPickerScroll: true });
@@ -823,8 +1082,8 @@ export class BuildSimulatorView {
     this.state.targetType = payload.t === 'weapon' ? 'weapon' : 'warframe';
     this.targetTypeTabs.forEach((b) => b.classList.toggle('active', b.dataset.btype === this.state.targetType));
     this.populateTargetSelect();
-    this.targetSelectEl.value = payload.id;
     this.state.targetId = payload.id;
+    this.syncTargetInputLabel();
 
     const builtIn = this._extractBuiltInPolarities(this.state.targetType, payload.id);
     this.builtInPolarities = {

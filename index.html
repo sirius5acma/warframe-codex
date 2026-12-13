@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles/tokens.css" />
-  <link rel="stylesheet" href="./styles/app.css" />
-  <link rel="stylesheet" href="./styles/builder.css?v=20261213-p0b" />
+  <link rel="stylesheet" href="./styles/app.css?v=20261213-p1" />
+  <link rel="stylesheet" href="./styles/builder.css?v=20261213-p1" />
   <script src="https://cdn.jsdelivr.net/npm/force-graph@1.47.4/dist/force-graph.min.js"></script>
   <script type="importmap">
     {
@@ -184,7 +184,10 @@
       </div>
 
       <div class="catalog-filters-bar">
-        <input id="catalog-search-input" class="wf-input catalog-search" type="text" placeholder="輸入中英文關鍵字篩選..." autocomplete="off" />
+        <div class="search-input-wrap catalog-search-wrap">
+          <input id="catalog-search-input" class="wf-input catalog-search" type="text" placeholder="輸入中英文關鍵字篩選..." autocomplete="off" />
+          <button id="catalog-search-clear" class="search-clear-btn hidden" type="button" aria-label="清除圖鑑搜尋" title="清除搜尋">✕</button>
+        </div>
         <div id="catalog-primary-filters" class="filter-tabs"></div>
         <div id="catalog-secondary-filters" class="filter-tabs hidden"></div>
       </div>
@@ -298,7 +301,25 @@
             <button type="button" class="filter-tab active" data-btype="warframe">戰甲配卡</button>
             <button type="button" class="filter-tab" data-btype="weapon">武器配卡</button>
           </div>
-          <select id="builder-target-select" class="wf-select builder-target-select" aria-label="選擇裝備"></select>
+          <div id="builder-target-combo" class="target-combo">
+            <div class="search-input-wrap target-combo-input-wrap">
+              <input
+                id="builder-target-search"
+                class="wf-input target-combo-input"
+                type="text"
+                placeholder="搜尋並切換戰甲／武器（中英文）..."
+                autocomplete="off"
+                role="combobox"
+                aria-label="搜尋並選擇裝備"
+                aria-expanded="false"
+                aria-autocomplete="list"
+                aria-controls="builder-target-dropdown"
+              />
+              <button id="builder-target-clear" class="search-clear-btn hidden" type="button" aria-label="清除裝備搜尋" title="清除搜尋">✕</button>
+              <button id="builder-target-toggle" class="target-combo-chevron" type="button" aria-label="展開裝備清單" title="展開裝備清單">▾</button>
+            </div>
+            <div id="builder-target-dropdown" class="target-combo-dropdown hidden" role="listbox"></div>
+          </div>
           <button id="btn-builder-potato" class="wf-icon-btn active" type="button" title="切換是否安裝 Orokin 反應爐／催化劑">⚡ 已裝反應爐／催化劑 (60)</button>
           <div id="builder-overlevel-wrap" class="builder-overlevel-wrap hidden" title="赤毒／信條／終幕／帕拉西斯等 40 級武器，每極化 1 次上限 +2（最高 Lv.40，裝催化劑上限 80）">
             <span id="builder-overlevel-label" class="overlevel-label">★ Lv.40（5/5 Forma）</span>
@@ -340,7 +361,10 @@
 
         <div class="builder-right">
           <div class="section-label"><span id="builder-picker-title">挑選相容 MOD</span></div>
-          <input id="builder-picker-search" class="wf-input" type="text" placeholder="搜尋 MOD／賦能中英文名稱或效果（例：強度、多重、充沛）..." autocomplete="off" />
+          <div class="search-input-wrap">
+            <input id="builder-picker-search" class="wf-input" type="text" placeholder="搜尋 MOD／賦能中英文名稱或效果（例：強度、多重、充沛）..." autocomplete="off" />
+            <button id="builder-picker-clear" class="search-clear-btn hidden" type="button" aria-label="清除 MOD 搜尋" title="清除搜尋">✕</button>
+          </div>
           <div id="builder-picker-grid" class="builder-picker-grid"></div>
         </div>
       </div>
@@ -350,6 +374,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="wf-toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/main.js?v=20261213-p0c"></script>
+  <script type="module" src="./js/main.js?v=20261213-p1b"></script>
 </body>
 </html>
