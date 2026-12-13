@@ -39,12 +39,15 @@ const ENERGY_ONLY_MOD_IDS = new Set([
 ]);
 
 export class BuildSimulatorView {
-  constructor({ onInspectEntity, onToast }) {
+  constructor({ onInspectEntity, onRequestOpenWindow, onRequestCloseWindow, onTitleChange, onToast }) {
     this.onInspectEntity = onInspectEntity;
+    this.onRequestOpenWindow = onRequestOpenWindow;
+    this.onRequestCloseWindow = onRequestCloseWindow;
+    this.onTitleChange = onTitleChange;
     this.onToast = onToast;
 
-    this.backdropEl = document.getElementById('builder-backdrop');
-    this.leftPaneEl = this.backdropEl?.querySelector('.builder-left');
+    this.rootEl = document.getElementById('builder-window-content');
+    this.leftPaneEl = this.rootEl?.querySelector('.builder-left');
     this.targetComboEl = document.getElementById('builder-target-combo');
     this.targetSearchEl = document.getElementById('builder-target-search');
     this.targetClearEl = document.getElementById('builder-target-clear');
@@ -110,11 +113,6 @@ export class BuildSimulatorView {
   }
 
   bindEvents() {
-    document.getElementById('btn-close-builder')?.addEventListener('click', () => this.close());
-    this.backdropEl?.addEventListener('click', (e) => {
-      if (e.target === this.backdropEl) this.close();
-    });
-
     this.targetTypeTabs.forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextType = btn.dataset.btype;
@@ -268,13 +266,12 @@ export class BuildSimulatorView {
   }
 
   isOpen() {
-    return Boolean(this.backdropEl?.classList.contains('open'));
+    return Boolean(this.rootEl && !this.rootEl.classList.contains('hidden') && !this.rootEl.closest('.hud-window')?.classList.contains('is-minimized'));
   }
 
   close() {
     this.closeTargetDropdown({ restoreLabel: true });
-    this.backdropEl?.classList.remove('open');
-    this.backdropEl?.setAttribute('aria-hidden', 'true');
+    this.onRequestCloseWindow?.();
   }
 
   async ensureLoaded() {
@@ -293,9 +290,10 @@ export class BuildSimulatorView {
   }
 
   async open({ targetType = null, targetId = null, importedBuild = null } = {}) {
-    this.backdropEl.classList.add('open');
-    this.backdropEl.setAttribute('aria-hidden', 'false');
-    this.pickerGridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--wf-cyan);padding:32px;">載入 MOD 與賦能資料庫中...</div>`;
+    this.onRequestOpenWindow?.(this._buildWindowTitle());
+    if (!this.loaded) {
+      this.pickerGridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--wf-cyan);padding:32px;">載入 MOD 與賦能資料庫中...</div>`;
+    }
 
     await this.ensureLoaded();
 
@@ -325,6 +323,13 @@ export class BuildSimulatorView {
       this.syncTargetInputLabel();
       this.renderAll();
     }
+  }
+
+  _buildWindowTitle() {
+    const item = this.getTargetRecord();
+    if (!item) return '浮動配卡模擬器';
+    const { used, total } = this.computeCapacitySummary();
+    return `配卡：${item.nameTc} (${used}/${total})`;
   }
 
   _formatTargetLabel(item) {
@@ -663,6 +668,8 @@ export class BuildSimulatorView {
         this.overlevelLabelEl.textContent = `★ 40級上限 · Lv.${maxRank}（${effectiveForma}/${maxFormaSteps} Forma）`;
       }
     }
+
+    this.onTitleChange?.(this._buildWindowTitle());
   }
 
   _createSlotContainer({ title, kind, index = 0, polarity = 'none', isBonus = false, installed = null }) {
@@ -706,7 +713,7 @@ export class BuildSimulatorView {
           this.renderAll();
         },
         onInspectSource: (m) => {
-          this.close();
+          // Opens MOD drop source as a parallel floating HUD window without closing the Build Simulator!
           this.onInspectEntity?.(`mod:${m.id}`);
         },
       });
@@ -744,7 +751,6 @@ export class BuildSimulatorView {
           this.renderAll();
         },
         onInspectSource: (a) => {
-          this.close();
           this.onInspectEntity?.(`arcane:${a.id}`);
         },
       });

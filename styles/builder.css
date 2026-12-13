@@ -451,41 +451,40 @@
   color: #e2e8f0;
 }
 
-/* --- Interactive Build Simulator Modal --- */
-.builder-drawer {
-  width: min(1360px, 98vw);
-  height: min(92vh, 920px);
-  background: var(--wf-panel-strong);
-  border: 1px solid rgba(217, 184, 120, 0.45);
-  border-top: 2px solid var(--accent-primary);
+/* --- Floating Interactive Build Simulator Window Content (#09) --- */
+.builder-window-content {
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.85);
+  container-type: inline-size;
+  container-name: builder-win;
 }
 
 .builder-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.65rem;
   flex-wrap: wrap;
-  padding: 12px 20px;
-  background: rgba(6, 10, 19, 0.72);
+  padding: 0.65rem 1rem;
+  background: rgba(6, 10, 19, 0.78);
   border-bottom: 1px solid rgba(217, 184, 120, 0.16);
+  flex-shrink: 0;
 }
 
 .builder-target-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.55rem;
   flex-wrap: wrap;
 }
 
 /* #05 Searchable Target Equipment Combobox */
 .target-combo {
   position: relative;
-  width: 310px;
+  width: clamp(14rem, 26cqi, 21rem);
   max-width: 100%;
 }
 
@@ -694,6 +693,32 @@
   border-right: 1px solid rgba(217, 184, 120, 0.16);
 }
 
+.builder-left::-webkit-scrollbar,
+.builder-picker-grid::-webkit-scrollbar,
+.target-combo-dropdown::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.builder-left::-webkit-scrollbar-track,
+.builder-picker-grid::-webkit-scrollbar-track,
+.target-combo-dropdown::-webkit-scrollbar-track {
+  background: rgba(5, 9, 18, 0.45);
+}
+
+.builder-left::-webkit-scrollbar-thumb,
+.builder-picker-grid::-webkit-scrollbar-thumb,
+.target-combo-dropdown::-webkit-scrollbar-thumb {
+  background: rgba(217, 184, 120, 0.38);
+  border-radius: 3px;
+}
+
+.builder-left::-webkit-scrollbar-thumb:hover,
+.builder-picker-grid::-webkit-scrollbar-thumb:hover,
+.target-combo-dropdown::-webkit-scrollbar-thumb:hover {
+  background: rgba(242, 218, 159, 0.62);
+}
+
 .builder-right {
   padding: 14px 16px;
   display: flex;
@@ -810,7 +835,36 @@
   gap: 10px;
 }
 
-@media (max-width: 1050px) {
+@container builder-win (max-width: 960px) {
+  .builder-workspace {
+    grid-template-columns: 1.15fr 0.95fr;
+  }
+  .builder-top-slots,
+  .builder-main-slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container builder-win (max-width: 720px) {
+  .builder-workspace {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .builder-left {
+    border-right: none;
+    border-bottom: 1px solid rgba(217, 184, 120, 0.16);
+    overflow-y: visible;
+  }
+  .builder-right {
+    overflow: visible;
+    min-height: 22rem;
+  }
+  .builder-meta-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 960px) {
   .builder-workspace {
     grid-template-columns: 1fr;
     overflow-y: auto;

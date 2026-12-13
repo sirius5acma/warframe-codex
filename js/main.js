@@ -2,14 +2,14 @@ import { dataStore } from './core/data-store.js?v=20261213-p2';
 import { getFactionSvgMarkup } from './views/icons.js';
 import { StarChart3DView } from './views/starchart-3d.js?v=20261213-p2';
 import { LinkGraphView } from './views/link-graph.js?v=20261213-p2';
-import { InspectorView } from './views/inspector.js?v=20261213-p2b';
-import { CatalogAndOmniboxController } from './views/catalog.js?v=20261213-p2b';
-import { BuildSimulatorView } from './views/builder.js?v=20261213-p2';
+import { FloatingWindowManager } from './views/window-manager.js?v=20261213-p3';
+import { CatalogAndOmniboxController } from './views/catalog.js?v=20261213-p3';
+import { BuildSimulatorView } from './views/builder.js?v=20261213-p3';
 
 let appMode = 'starchart'; // 'starchart' | 'graph'
 let starChart = null;
 let linkGraph = null;
-let inspector = null;
+let windowManager = null;
 let catalog = null;
 let buildSimulator = null;
 let toastTimer = null;
@@ -25,11 +25,14 @@ function showToast(msg) {
 
 function setMode(nextMode, { autoDefault = false } = {}) {
   appMode = nextMode;
+  document.body.classList.toggle('mode-graph', nextMode === 'graph');
+  document.body.classList.toggle('mode-starchart', nextMode === 'starchart');
+
   const graphStage = document.getElementById('graph-stage');
   graphStage.classList.toggle('active', nextMode === 'graph');
 
-  document.getElementById('btn-mode-starchart').classList.toggle('active', nextMode === 'starchart');
-  document.getElementById('btn-mode-graph').classList.toggle('active', nextMode === 'graph');
+  document.getElementById('btn-mode-starchart')?.classList.toggle('active', nextMode === 'starchart');
+  document.getElementById('btn-mode-graph')?.classList.toggle('active', nextMode === 'graph');
 
   starChart?.setActive(nextMode === 'starchart');
   if (nextMode === 'graph') {
@@ -38,19 +41,37 @@ function setMode(nextMode, { autoDefault = false } = {}) {
       const defaultKey = dataStore.getEntity('wf:/Lotus/Powersuits/Volt/VoltPrime')
         ? 'wf:/Lotus/Powersuits/Volt/VoltPrime'
         : 'planet:earth';
-      navigateToGraphEntity(defaultKey, false);
+      openEntityInWorkbench(defaultKey);
     }
   }
 }
 
-function navigateToGraphEntity(entityKey, preserveExisting = false) {
+/**
+ * Syncs the background spatial stage (3D Star Chart <-> Link Graph) to an entity.
+ * Called ONLY when opening an entity, navigating inside a window, or clicking a window's content body.
+ * NEVER called by titlebar drag, resize, minimize, close, or dock restore!
+ */
+function syncStageToEntity(entityKey, { preserveExisting = false, forceGraph = false } = {}) {
   const entity = dataStore.getEntity(entityKey);
   if (!entity) return;
 
+  if (entity.type === 'planet' && !forceGraph) {
+    setMode('starchart');
+    starChart.focusPlanet(entity.rawId);
+    updateRegionLayerButton();
+    history.replaceState(null, '', `#planet=${encodeURIComponent(entity.rawId)}`);
+    return;
+  }
+
   setMode('graph', { autoDefault: false });
   linkGraph.focusEntity(entityKey, { preserveExisting });
-  inspector.showEntity(entityKey);
   history.replaceState(null, '', `#entity=${encodeURIComponent(entityKey)}`);
+}
+
+function openEntityInWorkbench(entityKey, { activeNodeId = null } = {}) {
+  const entity = dataStore.getEntity(entityKey);
+  if (!entity) return;
+  windowManager.openEntityWindow(entityKey, { activeNodeId, syncStage: true });
 }
 
 function flyToPlanetIn3D(planetId, switchTo3D = true) {
@@ -60,7 +81,7 @@ function flyToPlanetIn3D(planetId, switchTo3D = true) {
 
   starChart.focusPlanet(planetId);
   updateRegionLayerButton();
-  inspector.showEntity(`planet:${planetId}`);
+  windowManager.openEntityWindow(`planet:${planetId}`, { syncStage: false });
   history.replaceState(null, '', `#planet=${encodeURIComponent(planetId)}`);
 }
 
@@ -72,7 +93,7 @@ function flyToNodeIn3D(nodeId, switchTo3D = false) {
   starChart.focusNode(nodeId);
   updateRegionLayerButton();
   if (switchTo3D) {
-    inspector.showEntity(`planet:${node.planetId}`, { activeNodeId: nodeId });
+    windowManager.openEntityWindow(`planet:${node.planetId}`, { activeNodeId: nodeId, syncStage: false });
   }
 }
 
@@ -87,37 +108,51 @@ function updateRegionLayerButton() {
 function applySteelPathVisuals() {
   const enabled = Boolean(dataStore.userState.steelPath);
   document.body.classList.toggle('steel-path', enabled);
-  document.getElementById('steel-path-label').textContent = enabled ? '鋼韌之道 +100' : '一般星圖';
+  const spLabel = document.getElementById('steel-path-label');
+  if (spLabel) spLabel.textContent = enabled ? '鋼韌之道 +100' : '一般星圖';
   starChart?.setSteelPath(enabled);
-  if (inspector?.isOpen() && inspector.currentEntityKey) {
-    inspector.showEntity(inspector.currentEntityKey);
-  }
+  windowManager?.refreshEntityWindows();
 }
 
 function bindTopBarAndModals() {
-  document.getElementById('brand-lotus').innerHTML = getFactionSvgMarkup('FC_TENNO', 24);
+  const brandLotus = document.getElementById('brand-lotus');
+  if (brandLotus) brandLotus.innerHTML = getFactionSvgMarkup('FC_TENNO', 24);
 
-  document.getElementById('btn-brand-home').addEventListener('click', () => {
+  const goHome = () => {
     setMode('starchart');
-    inspector.close();
+    windowManager?.collapseAll();
     starChart.resetView();
     history.replaceState(null, '', '#');
-  });
+  };
 
-  document.getElementById('btn-mode-starchart').addEventListener('click', () => setMode('starchart'));
-  document.getElementById('btn-mode-graph').addEventListener('click', () => setMode('graph', { autoDefault: true }));
-  document.getElementById('btn-graph-to-3d').addEventListener('click', () => setMode('starchart'));
-  document.getElementById('btn-graph-recenter').addEventListener('click', () => linkGraph.recenter());
-  document.getElementById('btn-graph-collapse').addEventListener('click', () => {
+  document.getElementById('btn-brand-home')?.addEventListener('click', goHome);
+  document.getElementById('btn-rail-home')?.addEventListener('click', goHome);
+
+  document.getElementById('btn-mode-starchart')?.addEventListener('click', () => setMode('starchart'));
+  document.getElementById('btn-mode-graph')?.addEventListener('click', () => setMode('graph', { autoDefault: true }));
+  document.getElementById('btn-graph-to-3d')?.addEventListener('click', () => setMode('starchart'));
+  document.getElementById('btn-graph-recenter')?.addEventListener('click', () => linkGraph.recenter());
+  document.getElementById('btn-graph-collapse')?.addEventListener('click', () => {
     linkGraph.collapseAll();
     showToast('已收合所有延伸分支，僅保留當前中心');
   });
 
+  document.getElementById('btn-collapse-all-top')?.addEventListener('click', () => {
+    const count = windowManager?.collapseAll() || 0;
+    if (count > 0) {
+      showToast(`已將 ${count} 個浮動視窗收合至下方膠囊列`);
+    } else if (catalog?.isCatalogOpen()) {
+      catalog.closeCatalog();
+      showToast('已收起左側條列目錄');
+    } else {
+      showToast('目前無展開中的浮動視窗');
+    }
+  });
+
   // Region layer toggle (Origin System <-> Railjack Proxima)
-  document.getElementById('btn-region-layer').addEventListener('click', () => {
+  document.getElementById('btn-region-layer')?.addEventListener('click', () => {
     setMode('starchart');
     const nextLayer = starChart.regionLayer === 'origin' ? 'proxima' : 'origin';
-    inspector.close();
     starChart.loadRegionLayer(nextLayer);
     starChart.resetView();
     updateRegionLayerButton();
@@ -125,7 +160,7 @@ function bindTopBarAndModals() {
   });
 
   // Steel Path toggle
-  document.getElementById('btn-steel-path').addEventListener('click', () => {
+  document.getElementById('btn-steel-path')?.addEventListener('click', () => {
     dataStore.userState.steelPath = !dataStore.userState.steelPath;
     dataStore.saveUserState();
     applySteelPathVisuals();
@@ -138,7 +173,7 @@ function bindTopBarAndModals() {
 
   // Labels toggle
   const labelsBtn = document.getElementById('btn-toggle-labels');
-  labelsBtn.addEventListener('click', () => {
+  labelsBtn?.addEventListener('click', () => {
     starChart.showPlanetLabels = !starChart.showPlanetLabels;
     labelsBtn.classList.toggle('active', starChart.showPlanetLabels);
     document.getElementById('labels-layer').classList.toggle('visible', appMode === 'starchart' && starChart.showPlanetLabels);
@@ -146,21 +181,25 @@ function bindTopBarAndModals() {
 
   // Orbit pause/play
   const orbitBtn = document.getElementById('btn-toggle-orbit');
-  orbitBtn.addEventListener('click', () => {
+  orbitBtn?.addEventListener('click', () => {
     starChart.isOrbiting = !starChart.isOrbiting;
     document.getElementById('orbit-btn-text').textContent = starChart.isOrbiting ? '公轉' : '暫停';
     orbitBtn.classList.toggle('active', !starChart.isOrbiting);
   });
 
   // Reset view
-  document.getElementById('btn-reset-view').addEventListener('click', () => {
+  document.getElementById('btn-reset-view')?.addEventListener('click', () => {
     if (appMode === 'graph') {
       linkGraph.recenter();
     } else {
-      inspector.close();
       starChart.resetView();
     }
   });
+
+  // Floating Build Simulator triggers (Top bar + Left Rail)
+  const openBuilder = () => buildSimulator?.open();
+  document.getElementById('btn-open-builder')?.addEventListener('click', openBuilder);
+  document.getElementById('btn-rail-builder')?.addEventListener('click', openBuilder);
 
   // Add Custom Node modal
   const modalBackdrop = document.getElementById('add-modal-backdrop');
@@ -204,13 +243,9 @@ function bindTopBarAndModals() {
     if (created) {
       flyToPlanetIn3D(planetId, true);
       starChart.focusNode(created.id);
-      inspector.showEntity(`planet:${planetId}`, { activeNodeId: created.id });
+      windowManager.openEntityWindow(`planet:${planetId}`, { activeNodeId: created.id, syncStage: false });
       showToast(`已部署 3D 節點標記「${title}」`);
     }
-  });
-
-  document.getElementById('btn-open-builder')?.addEventListener('click', () => {
-    buildSimulator?.open();
   });
 
   window.addEventListener('keydown', (e) => {
@@ -218,12 +253,7 @@ function bindTopBarAndModals() {
       if (document.getElementById('collapse-modal-backdrop').classList.contains('open')) closeCollapseConfirmModal();
       else if (document.getElementById('changelog-backdrop').classList.contains('open')) closeChangelogModal();
       else if (modalBackdrop.classList.contains('open')) closeModal();
-      else if (buildSimulator?.isOpen()) buildSimulator.close();
-      else if (catalog.isCatalogOpen()) catalog.closeCatalog();
-      else if (inspector.isOpen() && appMode === 'starchart') {
-        inspector.close();
-        starChart.resetView();
-      }
+      else if (catalog?.isCatalogOpen() && window.innerWidth < 960) catalog.closeCatalog();
     }
   });
 }
@@ -242,7 +272,7 @@ function handleInitialDeepLink() {
       showToast('已從純 ID 配置連結還原完整配卡');
     }
   } else if (entityKey && dataStore.getEntity(entityKey)) {
-    navigateToGraphEntity(entityKey, false);
+    openEntityInWorkbench(entityKey);
   } else if (planetId && dataStore.getPlanet(planetId)) {
     flyToPlanetIn3D(planetId, true);
   }
@@ -375,9 +405,8 @@ async function bootstrap() {
     const s = manifest.stats || {};
     document.getElementById('galaxy-stats').textContent =
       `${s.planets || 0} 星域 · ${s.nodes || 0} 節點 · ${s.entities || 0} 物件 · ${s.directedEdges || 0} 條關聯線`;
-    document.getElementById('data-version-badge').textContent = `純 ID 圖譜 v${manifest.version.slice(0, 7)}`;
+    document.getElementById('data-version-badge').textContent = `v${manifest.version.slice(0, 7)}`;
 
-    // Highlight unread Changelog dot when a new official/site update is published
     try {
       const seenId = localStorage.getItem(CHANGELOG_SEEN_KEY);
       if (manifest.latestChangelogId && seenId !== manifest.latestChangelogId) {
@@ -385,24 +414,23 @@ async function bootstrap() {
       }
     } catch { /* ignore */ }
 
+    // Only blocking centered dialogs block the background stage; Pull-Out Drawer & Floating Windows keep stage LIVE!
     const isUiBlocking = () =>
       document.getElementById('add-modal-backdrop').classList.contains('open') ||
       document.getElementById('collapse-modal-backdrop').classList.contains('open') ||
-      document.getElementById('changelog-backdrop').classList.contains('open') ||
-      (buildSimulator && buildSimulator.isOpen()) ||
-      (catalog && catalog.isCatalogOpen());
+      document.getElementById('changelog-backdrop').classList.contains('open');
 
     starChart = new StarChart3DView({
       container: document.getElementById('canvas-container'),
       isUiBlocking,
       onSelectPlanet: (planetId) => {
-        inspector.showEntity(`planet:${planetId}`);
+        windowManager.openEntityWindow(`planet:${planetId}`, { syncStage: false });
         history.replaceState(null, '', `#planet=${encodeURIComponent(planetId)}`);
       },
       onSelectNode: (nodeId) => {
         const node = dataStore.getNode(nodeId);
         if (node) {
-          inspector.showEntity(`planet:${node.planetId}`, { activeNodeId: nodeId });
+          windowManager.openEntityWindow(`planet:${node.planetId}`, { activeNodeId: nodeId, syncStage: false });
         }
       },
     });
@@ -411,7 +439,7 @@ async function bootstrap() {
       canvasEl: document.getElementById('graph-canvas'),
       trailEl: document.getElementById('trail-bar'),
       onFocusEntity: (entityKey) => {
-        inspector.showEntity(entityKey);
+        windowManager.openEntityWindow(entityKey, { syncStage: false });
         history.replaceState(null, '', `#entity=${encodeURIComponent(entityKey)}`);
       },
       onRequestCollapse: (entityKey, descendants) => {
@@ -422,24 +450,39 @@ async function bootstrap() {
       },
     });
 
-    buildSimulator = new BuildSimulatorView({
-      onInspectEntity: (entityKey) => navigateToGraphEntity(entityKey, false),
-      onToast: showToast,
+    catalog = new CatalogAndOmniboxController({
+      onSelectEntity: (entityKey) => {
+        openEntityInWorkbench(entityKey);
+      },
+      onDrawerToggle: () => {
+        linkGraph?.resize();
+      },
     });
 
-    inspector = new InspectorView({
-      onNavigateEntity: (entityKey) => navigateToGraphEntity(entityKey, appMode === 'graph'),
+    windowManager = new FloatingWindowManager({
+      windowsLayerEl: document.getElementById('windows-layer'),
+      dockEl: document.getElementById('capsule-dock'),
+      dockItemsEl: document.getElementById('dock-items'),
+      dockCapBadgeEl: document.getElementById('dock-cap-badge'),
+      btnRestoreRecentEl: document.getElementById('btn-dock-restore'),
+      btnCascadeEl: document.getElementById('btn-dock-cascade'),
+      btnCollapseAllDockEl: document.getElementById('btn-dock-collapse-all'),
+      builderContentEl: document.getElementById('builder-window-content'),
+      isDrawerOpen: () => catalog?.isCatalogOpen() || false,
+      onSyncStage: (entityKey) => {
+        syncStageToEntity(entityKey, { preserveExisting: appMode === 'graph' });
+      },
       onFlyToPlanet: (planetId, switchTo3D = true) => flyToPlanetIn3D(planetId, switchTo3D),
       onFlyToNode: (nodeId, switchTo3D = false) => flyToNodeIn3D(nodeId, switchTo3D),
       onToggleNodeCleared: (planetId, nodeId) => {
         dataStore.toggleNodeCleared(nodeId);
         starChart.buildOnPlanetNodes(planetId);
-        inspector.showEntity(`planet:${planetId}`, { activeNodeId: nodeId });
+        windowManager.refreshEntityWindows((w) => w.entityKey === `planet:${planetId}`);
       },
       onDeleteCustomNode: (planetId, nodeId) => {
         dataStore.deleteCustomNode(planetId, nodeId);
         starChart.buildOnPlanetNodes(planetId);
-        inspector.showEntity(`planet:${planetId}`);
+        windowManager.refreshEntityWindows((w) => w.entityKey === `planet:${planetId}`);
         showToast('已移除自訂標記');
       },
       onOpenAddNodeModal: (planetId) => {
@@ -453,21 +496,26 @@ async function bootstrap() {
       onOpenBuilder: (targetType, targetId) => {
         buildSimulator.open({ targetType, targetId });
       },
-      onClose: () => {
-        if (appMode === 'starchart') starChart.resetView();
-      },
+      onToast: showToast,
     });
 
-    catalog = new CatalogAndOmniboxController({
-      onSelectEntity: (entityKey) => {
-        const entity = dataStore.getEntity(entityKey);
-        if (!entity) return;
-        if (entity.type === 'planet') {
-          flyToPlanetIn3D(entity.rawId, true);
-        } else {
-          navigateToGraphEntity(entityKey, false);
+    buildSimulator = new BuildSimulatorView({
+      onInspectEntity: (entityKey) => {
+        // Opens MOD/Arcane source as a parallel floating window without closing Build Simulator!
+        openEntityInWorkbench(entityKey);
+      },
+      onRequestOpenWindow: (title) => {
+        windowManager.openBuilderWindow({ title });
+      },
+      onRequestCloseWindow: () => {
+        if (windowManager.builderWinId) {
+          windowManager.closeWindow(windowManager.builderWinId);
         }
       },
+      onTitleChange: (title) => {
+        windowManager.updateBuilderTitle(title);
+      },
+      onToast: showToast,
     });
 
     bindTopBarAndModals();

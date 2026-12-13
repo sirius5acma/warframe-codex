@@ -3,6 +3,7 @@
   --wf-void-deep: #04060d;
   --wf-panel: rgba(8, 13, 24, 0.82);
   --wf-panel-strong: rgba(10, 15, 28, 0.94);
+  --wf-panel-glass: rgba(9, 15, 29, 0.86);
   --wf-gold: #d9b878;
   --wf-gold-bright: #f2da9f;
   --wf-gold-dim: rgba(217, 184, 120, 0.28);
@@ -19,10 +20,10 @@
   --accent-glow: rgba(217, 184, 120, 0.32);
 
   --text-main: #edf3fa;
-  --text-sub: rgba(214, 226, 242, 0.78);
-  --text-muted: rgba(173, 191, 214, 0.56);
+  --text-sub: rgba(214, 226, 242, 0.82);
+  --text-muted: rgba(173, 191, 214, 0.58);
 
-  /* Entity Type Colors (Single Source of Truth across Graph, Omnibox, Inspector) */
+  /* Entity Type Colors (Single Source of Truth across Graph, Omnibox, Drawer, Windows, Dock) */
   --type-warframe: #38bdf8;
   --type-weapon: #fbbf24;
   --type-relic: #a78bfa;
@@ -34,10 +35,20 @@
   --type-arcane: #e879f9;
   --type-enemy: #f87171;
 
+  /* Relative-Unit Responsive Workbench Layout Tokens (#08) */
+  --rail-w: clamp(3.7rem, 4.1vw, 4.35rem);
+  --topbar-h: clamp(3.35rem, 5.2vh, 3.8rem);
+  --drawer-w: clamp(20.5rem, 23.5vw, 25.5rem);
+  --dock-h: 2.85rem;
+
   --font-sans: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: "Cinzel", "Noto Sans TC", serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --ease-wf: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html {
+  font-size: clamp(14px, 0.84vw + 2.5px, 16px);
 }
 
 body.steel-path {
@@ -45,4 +56,13 @@ body.steel-path {
   --accent-bright: #ff9c87;
   --accent-glow: rgba(224, 90, 71, 0.38);
   --wf-gold-dim: rgba(224, 90, 71, 0.38);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --rail-w: 0px;
+    --topbar-h: 6.2rem;
+    --drawer-w: min(22rem, 90vw);
+    --dock-h: 2.75rem;
+  }
 }

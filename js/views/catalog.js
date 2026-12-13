@@ -1,13 +1,17 @@
 import { dataStore, ENTITY_TYPE_LABELS } from '../core/data-store.js?v=20261213-p2';
 import { createModCardElement, createArcaneCardElement } from './mod-card.js?v=20261213-p0b';
+import { FACTION_COLORS, resolvePlanetEmblemKey, getFactionSvgMarkup } from './icons.js';
 
 /**
- * Global Omnibox Search + Pure-ID Catalog Browse Drawer (Warframes / Weapons / Relics / Mods / Arcanes / Enemies)
- * Every filter attribute uses strict IDs (all / prime / normal / primary / secondary / melee / zaw / lith / active / vaulted / warframe / operator / amp).
+ * Global Omnibox Search + Slim Left Category Rail + Pull-Out Translucent List Drawer
+ * - Supports 7 Pure-ID categories: warframes / weapons / mods / arcanes / enemies / relics / planets
+ * - Non-blocking translucent drawer keeps live 3D Star Chart & Link Graph visible and interactive beside it
+ * - Clicking items spawns/focuses floating HUD windows without losing your list position
  */
 export class CatalogAndOmniboxController {
-  constructor({ onSelectEntity }) {
+  constructor({ onSelectEntity, onDrawerToggle }) {
     this.onSelectEntity = onSelectEntity;
+    this.onDrawerToggle = onDrawerToggle;
 
     // Omnibox DOM
     this.omniWrap = document.getElementById('omnibox-wrap');
@@ -15,8 +19,9 @@ export class CatalogAndOmniboxController {
     this.omniClear = document.getElementById('omnibox-clear');
     this.omniResults = document.getElementById('omnibox-results');
 
-    // Catalog Drawer DOM
-    this.backdrop = document.getElementById('catalog-backdrop');
+    // Left Rail + Pull-Out Drawer DOM
+    this.railBtns = Array.from(document.querySelectorAll('.rail-btn[data-catalog]'));
+    this.drawerEl = document.getElementById('list-drawer');
     this.kickerEl = document.getElementById('catalog-kicker');
     this.titleEl = document.getElementById('catalog-title');
     this.countEl = document.getElementById('catalog-count');
@@ -26,7 +31,7 @@ export class CatalogAndOmniboxController {
     this.secondaryFiltersEl = document.getElementById('catalog-secondary-filters');
     this.gridEl = document.getElementById('catalog-grid');
 
-    this.activeCatalog = null; // 'warframes' | 'weapons' | 'relics'
+    this.activeCatalog = null; // 'warframes' | 'weapons' | 'mods' | 'arcanes' | 'enemies' | 'relics' | 'planets'
     this.primaryFilter = 'all';
     this.secondaryFilter = 'all';
     this.catalogData = [];
@@ -36,9 +41,9 @@ export class CatalogAndOmniboxController {
   }
 
   bindOmnibox() {
-    this.omniInput.addEventListener('input', () => {
+    this.omniInput?.addEventListener('input', () => {
       const q = this.omniInput.value.trim();
-      this.omniClear.classList.toggle('hidden', !q);
+      this.omniClear?.classList.toggle('hidden', !q);
       if (!q) {
         this.omniResults.classList.add('hidden');
         this.omniResults.innerHTML = '';
@@ -47,7 +52,7 @@ export class CatalogAndOmniboxController {
 
       const matches = dataStore.searchEntities(q, 18);
       if (matches.length === 0) {
-        this.omniResults.innerHTML = `<div style="padding:12px;font-size:12px;color:var(--text-muted);text-align:center;">找不到符合「${q}」的星系物件</div>`;
+        this.omniResults.innerHTML = `<div style="padding:12px;font-size:12.5px;color:var(--text-muted);text-align:center;">找不到符合「${q}」的星系物件</div>`;
         this.omniResults.classList.remove('hidden');
         return;
       }
@@ -73,7 +78,7 @@ export class CatalogAndOmniboxController {
       this.omniResults.classList.remove('hidden');
     });
 
-    this.omniClear.addEventListener('click', () => {
+    this.omniClear?.addEventListener('click', () => {
       this.omniInput.value = '';
       this.omniClear.classList.add('hidden');
       this.omniResults.classList.add('hidden');
@@ -81,23 +86,35 @@ export class CatalogAndOmniboxController {
     });
 
     document.addEventListener('click', (e) => {
-      if (!this.omniWrap.contains(e.target)) {
-        this.omniResults.classList.add('hidden');
+      if (this.omniWrap && !this.omniWrap.contains(e.target)) {
+        this.omniResults?.classList.add('hidden');
       }
     });
   }
 
   bindCatalogDrawer() {
-    document.querySelectorAll('.btn-open-catalog').forEach((btn) => {
-      btn.addEventListener('click', () => this.openCatalog(btn.dataset.catalog));
+    this.railBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = btn.dataset.catalog;
+        if (this.isCatalogOpen() && this.activeCatalog === cat) {
+          this.closeCatalog();
+        } else {
+          this.openCatalog(cat);
+        }
+      });
     });
 
-    document.getElementById('btn-close-catalog').addEventListener('click', () => this.closeCatalog());
-    this.backdrop.addEventListener('click', (e) => {
-      if (e.target === this.backdrop) this.closeCatalog();
+    document.getElementById('btn-close-catalog')?.addEventListener('click', () => this.closeCatalog());
+
+    document.getElementById('btn-mobile-drawer-toggle')?.addEventListener('click', () => {
+      if (this.isCatalogOpen()) {
+        this.closeCatalog();
+      } else {
+        this.openCatalog(this.activeCatalog || 'warframes');
+      }
     });
 
-    this.searchEl.addEventListener('input', () => {
+    this.searchEl?.addEventListener('input', () => {
       this.searchClearEl?.classList.toggle('hidden', !this.searchEl.value);
       this.renderCatalogGrid();
     });
@@ -111,62 +128,79 @@ export class CatalogAndOmniboxController {
   }
 
   isCatalogOpen() {
-    return this.backdrop.classList.contains('open');
+    return Boolean(this.drawerEl?.classList.contains('open'));
+  }
+
+  _syncRailActive() {
+    const isOpen = this.isCatalogOpen();
+    this.railBtns.forEach((btn) => {
+      btn.classList.toggle('active', isOpen && btn.dataset.catalog === this.activeCatalog);
+    });
+    document.body.classList.toggle('drawer-open', isOpen);
+    this.onDrawerToggle?.(isOpen);
   }
 
   closeCatalog() {
-    this.backdrop.classList.remove('open');
-    this.backdrop.setAttribute('aria-hidden', 'true');
+    this.drawerEl?.classList.remove('open');
+    this.drawerEl?.setAttribute('aria-hidden', 'true');
+    this._syncRailActive();
   }
 
   async openCatalog(catalogType) {
     this.activeCatalog = catalogType;
     this.primaryFilter = 'all';
     this.secondaryFilter = 'all';
-    this.searchEl.value = '';
+    if (this.searchEl) this.searchEl.value = '';
     this.searchClearEl?.classList.add('hidden');
 
-    this.backdrop.classList.add('open');
-    this.backdrop.setAttribute('aria-hidden', 'false');
-    this.gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--wf-cyan);padding:40px;">讀取純 ID 資料庫中...</div>`;
+    this.drawerEl?.classList.add('open');
+    this.drawerEl?.setAttribute('aria-hidden', 'false');
+    this._syncRailActive();
 
-    const rawMap = await dataStore.loadCatalog(catalogType);
-    this.catalogData = Object.values(rawMap).sort((a, b) => (a.nameEn || '').localeCompare(b.nameEn || ''));
+    if (this.gridEl) {
+      this.gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--wf-cyan);padding:32px;font-size:0.85rem;">讀取純 ID 資料庫中...</div>`;
+    }
+
+    if (catalogType === 'planets') {
+      this.catalogData = dataStore.getAllPlanetsSorted();
+    } else {
+      const rawMap = await dataStore.loadCatalog(catalogType);
+      this.catalogData = Object.values(rawMap).sort((a, b) => (a.nameEn || '').localeCompare(b.nameEn || ''));
+    }
 
     this.setupCatalogFilters(catalogType);
     this.renderCatalogGrid();
-    setTimeout(() => this.searchEl.focus(), 60);
   }
 
   setupCatalogFilters(catalogType) {
     const configs = {
       warframes: {
         kicker: 'WARFRAME ARCHIVE',
-        title: '戰甲圖鑑（點擊進入互動關聯星雲）',
+        title: '戰甲條列目錄',
         primary: [
-          { id: 'all', label: '全部戰甲' },
-          { id: 'prime', label: 'Prime 系列' },
-          { id: 'normal', label: '普版系列' },
+          { id: 'all', label: '全部' },
+          { id: 'prime', label: 'Prime' },
+          { id: 'normal', label: '普版' },
         ],
         secondary: null,
       },
       weapons: {
         kicker: 'ARSENAL ARCHIVE',
-        title: '軍械武器庫（點擊進入互動關聯星雲）',
+        title: '軍械武器目錄',
         primary: [
-          { id: 'all', label: '全部武器' },
+          { id: 'all', label: '全部' },
           { id: 'primary', label: '主武器' },
-          { id: 'secondary', label: '次要武器' },
-          { id: 'melee', label: '近戰武器' },
-          { id: 'zaw', label: 'Zaw 組件' },
+          { id: 'secondary', label: '次要' },
+          { id: 'melee', label: '近戰' },
+          { id: 'zaw', label: 'Zaw' },
         ],
         secondary: null,
       },
       relics: {
         kicker: 'VOID RELIC ARCHIVE',
-        title: '虛空遺物庫（點擊追蹤獎勵與掉落節點）',
+        title: '虛空遺物目錄',
         primary: [
-          { id: 'all', label: '全部紀元' },
+          { id: 'all', label: '全部' },
           { id: 'lith', label: '古紀' },
           { id: 'meso', label: '前紀' },
           { id: 'neo', label: '中紀' },
@@ -174,51 +208,51 @@ export class CatalogAndOmniboxController {
           { id: 'requiem', label: '鎮魂' },
         ],
         secondary: [
-          { id: 'all', label: '所有狀態' },
+          { id: 'all', label: '全部狀態' },
           { id: 'active', label: '可掉落' },
           { id: 'vaulted', label: '已入庫' },
         ],
       },
       mods: {
-        kicker: 'MODS ARCHIVE // TC DYNAMIC CARDS',
-        title: 'MOD 卡片資料庫（全繁中動態卡面 · 點擊追蹤出處）',
+        kicker: 'MODS ARCHIVE // TC CARDS',
+        title: 'MOD 卡片目錄',
         primary: [
-          { id: 'all', label: '全部 MOD' },
+          { id: 'all', label: '全部' },
           { id: 'warframe', label: '戰甲' },
           { id: 'primary', label: '主武器' },
-          { id: 'secondary', label: '次要武器' },
-          { id: 'melee', label: '近戰武器' },
+          { id: 'secondary', label: '次要' },
+          { id: 'melee', label: '近戰' },
           { id: 'other', label: '同伴／其他' },
         ],
         secondary: [
-          { id: 'all', label: '所有卡面' },
+          { id: 'all', label: '全部卡面' },
           { id: 'archon', label: '執政官' },
           { id: 'umbra', label: '暗影' },
-          { id: 'primed', label: 'Prime 白金' },
+          { id: 'primed', label: 'Prime' },
           { id: 'galvanized', label: '激昂' },
           { id: 'amalgam', label: '並合' },
-          { id: 'rare', label: '稀有（金）' },
-          { id: 'uncommon', label: '罕見（銀）' },
-          { id: 'common', label: '常見（銅）' },
+          { id: 'rare', label: '金卡' },
+          { id: 'uncommon', label: '銀卡' },
+          { id: 'common', label: '銅卡' },
         ],
       },
       arcanes: {
         kicker: 'ARCANES ARCHIVE',
-        title: '賦能圖鑑（點擊追蹤詳情與關聯星雲）',
+        title: '賦能條列目錄',
         primary: [
-          { id: 'all', label: '全部賦能' },
-          { id: 'warframe', label: '戰甲賦能' },
+          { id: 'all', label: '全部' },
+          { id: 'warframe', label: '戰甲' },
           { id: 'primary', label: '主武器' },
-          { id: 'secondary', label: '次要武器' },
-          { id: 'melee', label: '近戰武器' },
+          { id: 'secondary', label: '次要' },
+          { id: 'melee', label: '近戰' },
           { id: 'operator', label: '指揮官' },
           { id: 'amp', label: '增幅器' },
         ],
         secondary: null,
       },
       enemies: {
-        kicker: 'ENEMIES ARCHIVE // KILL DROPS & CODEX',
-        title: '敵人圖鑑（點擊檢視擊殺掉落並進入關聯星雲）',
+        kicker: 'ENEMIES ARCHIVE // SPAWNS & DROPS',
+        title: '敵人出沒與掉落',
         primary: [
           { id: 'all', label: '全部陣營' },
           { id: 'grineer', label: 'Grineer' },
@@ -228,19 +262,30 @@ export class CatalogAndOmniboxController {
           { id: 'sentient', label: 'Sentient' },
           { id: 'narmer', label: '那爾邁' },
           { id: 'murmur', label: '喃喃者' },
-          { id: 'hollvania', label: '1999 勢力' },
-          { id: 'other', label: '追獵者／渡域／其他' },
+          { id: 'hollvania', label: '1999' },
+          { id: 'other', label: '追獵者／其他' },
         ],
         secondary: [
           { id: 'all', label: '全部單位' },
-          { id: 'hasDrops', label: '有掉落資料' },
-          { id: 'modDrops', label: '掉落 MOD／賦能' },
-          { id: 'bpDrops', label: '掉落藍圖／部件' },
+          { id: 'hasDrops', label: '有掉落' },
+          { id: 'modDrops', label: '掉 MOD／賦能' },
+          { id: 'bpDrops', label: '掉藍圖／部件' },
         ],
+      },
+      planets: {
+        kicker: 'ORIGIN & PROXIMA SECTORS',
+        title: '始源與九重天星域',
+        primary: [
+          { id: 'all', label: '全部星域' },
+          { id: 'origin', label: '始源星系' },
+          { id: 'proxima', label: '九重天（銳捷號）' },
+        ],
+        secondary: null,
       },
     };
 
     const cfg = configs[catalogType];
+    if (!cfg) return;
     this.kickerEl.textContent = cfg.kicker;
     this.titleEl.textContent = cfg.title;
 
@@ -273,8 +318,20 @@ export class CatalogAndOmniboxController {
     }
   }
 
+  _handleItemPick(entityKey) {
+    this.onSelectEntity?.(entityKey);
+    // Keep pull-out drawer open on desktop for rapid multi-window comparison; collapse on tablet/mobile
+    if (window.innerWidth < 960) {
+      this.closeCatalog();
+    }
+  }
+
   renderCatalogGrid() {
-    const q = this.searchEl.value.trim().toLowerCase();
+    const q = (this.searchEl?.value || '').trim().toLowerCase();
+    const isCardGrid = this.activeCatalog === 'mods' || this.activeCatalog === 'arcanes';
+    this.gridEl.classList.toggle('mode-cards', isCardGrid);
+    this.gridEl.classList.toggle('mode-list', !isCardGrid);
+
     const filtered = this.catalogData.filter((item) => {
       if (this.activeCatalog === 'warframes') {
         if (this.primaryFilter !== 'all' && item.variantId !== this.primaryFilter) return false;
@@ -293,6 +350,9 @@ export class CatalogAndOmniboxController {
         if (this.secondaryFilter === 'hasDrops' && (!item.drops || item.drops.length === 0)) return false;
         if (this.secondaryFilter === 'modDrops' && !item.hasModDrops) return false;
         if (this.secondaryFilter === 'bpDrops' && !item.hasBlueprintDrops) return false;
+      } else if (this.activeCatalog === 'planets') {
+        const layer = item.regionLayer || 'origin';
+        if (this.primaryFilter !== 'all' && layer !== this.primaryFilter) return false;
       }
 
       if (!q) return true;
@@ -332,16 +392,7 @@ export class CatalogAndOmniboxController {
 
     if (this.activeCatalog === 'mods') {
       const styleOrder = {
-        archon: 1,
-        umbra: 2,
-        primed: 3,
-        kinbound: 4,
-        galvanized: 5,
-        amalgam: 6,
-        tome: 7,
-        rare: 8,
-        uncommon: 9,
-        common: 10,
+        archon: 1, umbra: 2, primed: 3, kinbound: 4, galvanized: 5, amalgam: 6, tome: 7, rare: 8, uncommon: 9, common: 10,
       };
       filtered.sort((a, b) => {
         const sr = (styleOrder[a.cardStyle || a.rarityId] || 99) - (styleOrder[b.cardStyle || b.rarityId] || 99);
@@ -351,7 +402,6 @@ export class CatalogAndOmniboxController {
     } else if (this.activeCatalog === 'arcanes') {
       filtered.sort((a, b) => (a.nameTc || '').localeCompare(b.nameTc || '', 'zh-Hant'));
     } else if (this.activeCatalog === 'enemies') {
-      // Prioritize enemies with real portraits, spawn locations & drop tables first, then alphabetical TC
       filtered.sort((a, b) => {
         const scoreA = (a.imageUrl ? 4 : 0) + (a.drops?.length > 0 ? 2 : 0) + (a.planetIds?.length > 0 || a.spawnMissionsTc?.length > 0 ? 1 : 0);
         const scoreB = (b.imageUrl ? 4 : 0) + (b.drops?.length > 0 ? 2 : 0) + (b.planetIds?.length > 0 || b.spawnMissionsTc?.length > 0 ? 1 : 0);
@@ -364,21 +414,19 @@ export class CatalogAndOmniboxController {
     this.gridEl.innerHTML = '';
 
     if (filtered.length === 0) {
-      this.gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:40px;">找不到符合條件的項目。</div>`;
+      this.gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:32px;font-size:0.85rem;">找不到符合條件的項目。</div>`;
       return;
     }
 
     const frag = document.createDocumentFragment();
-    const limit = this.activeCatalog === 'mods' ? 160 : 240;
+    const limit = this.activeCatalog === 'mods' ? 120 : 220;
 
     filtered.slice(0, limit).forEach((item) => {
       if (this.activeCatalog === 'mods') {
         const modCard = createModCardElement(item, {
           rank: item.maxRank,
-          onClick: () => {
-            this.closeCatalog();
-            this.onSelectEntity?.(`mod:${item.id}`);
-          },
+          compact: true,
+          onClick: () => this._handleItemPick(`mod:${item.id}`),
         });
         frag.appendChild(modCard);
         return;
@@ -387,44 +435,30 @@ export class CatalogAndOmniboxController {
       if (this.activeCatalog === 'arcanes') {
         const arcCard = createArcaneCardElement(item, {
           rank: item.maxRank,
-          onClick: () => {
-            this.closeCatalog();
-            this.onSelectEntity?.(`arcane:${item.id}`);
-          },
+          onClick: () => this._handleItemPick(`arcane:${item.id}`),
         });
         frag.appendChild(arcCard);
         return;
       }
 
       if (this.activeCatalog === 'enemies') {
-        const card = document.createElement('div');
-        card.className = 'catalog-card enemy-card';
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'drawer-list-row row-enemy';
         const dropCount = item.drops?.length || 0;
-        const statsBits = [];
-        if (item.stats?.health > 0) statsBits.push(`HP ${item.stats.health}`);
-        if (item.stats?.shield > 0) statsBits.push(`盾 ${item.stats.shield}`);
-        if (item.stats?.armor > 0) statsBits.push(`甲 ${item.stats.armor}`);
-
-        // Build concise spawn location line from Pure-ID planetIds + official spawnMissionsTc
         const planetNames = (item.planetIds || []).map((pid) => dataStore.getPlanet(pid)?.nameTc).filter(Boolean);
         const spawnParts = [];
         if (planetNames.length > 0) {
-          spawnParts.push(
-            planetNames.length <= 2
-              ? planetNames.join(' · ')
-              : `${planetNames.slice(0, 2).join(' · ')} +${planetNames.length - 2}`
-          );
+          spawnParts.push(planetNames.length <= 2 ? planetNames.join(' · ') : `${planetNames.slice(0, 2).join(' · ')} +${planetNames.length - 2}`);
         }
-        if (item.spawnMissionsTc?.length > 0) {
-          spawnParts.push(item.spawnMissionsTc[0]);
-        }
+        if (item.spawnMissionsTc?.length > 0) spawnParts.push(item.spawnMissionsTc[0]);
         const spawnText = spawnParts.join('｜');
 
-        const mediaWrap = document.createElement('div');
-        mediaWrap.className = 'enemy-card-media';
-        const noImgBox = document.createElement('div');
-        noImgBox.className = 'enemy-no-portrait';
-        noImgBox.innerHTML = `<span>◌</span><small>無圖鑑影像</small>`;
+        const thumbWrap = document.createElement('div');
+        thumbWrap.className = 'drawer-row-thumb';
+        const fallbackSpan = document.createElement('span');
+        fallbackSpan.className = 'drawer-thumb-placeholder';
+        fallbackSpan.textContent = '◌';
 
         if (item.imageUrl) {
           const img = document.createElement('img');
@@ -438,82 +472,109 @@ export class CatalogAndOmniboxController {
               img.src = item.fallbackIconUrl;
             } else {
               img.style.display = 'none';
-              noImgBox.classList.remove('hidden');
+              fallbackSpan.classList.remove('hidden');
             }
           });
-          noImgBox.classList.add('hidden');
-          mediaWrap.appendChild(img);
-          mediaWrap.appendChild(noImgBox);
+          fallbackSpan.classList.add('hidden');
+          thumbWrap.appendChild(img);
+          thumbWrap.appendChild(fallbackSpan);
         } else {
-          mediaWrap.appendChild(noImgBox);
+          thumbWrap.appendChild(fallbackSpan);
         }
 
-        card.appendChild(mediaWrap);
-        const infoFrag = document.createElement('div');
-        infoFrag.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;flex:1;';
-        infoFrag.innerHTML = `
-          <span class="enemy-faction-pill">${item.factionTc}</span>
-          <div class="catalog-card-title">${item.nameTc}</div>
-          ${item.nameTc !== item.nameEn ? `<div class="catalog-card-sub">${item.nameEn}</div>` : ''}
-          ${spawnText ? `<div class="enemy-spawn-line" title="${[...planetNames, ...(item.spawnMissionsTc || [])].join(' · ')}">📍 ${spawnText}</div>` : ''}
-          ${statsBits.length ? `<div class="enemy-stats-mini">${statsBits.map((s) => `<span>${s}</span>`).join('')}</div>` : ''}
-          <div class="enemy-drop-badge${dropCount === 0 ? ' empty' : ''}">${dropCount > 0 ? `掉落 ${dropCount} 項` : '圖鑑單位'}</div>
+        row.appendChild(thumbWrap);
+        const info = document.createElement('div');
+        info.className = 'drawer-row-main';
+        info.innerHTML = `
+          <div class="drawer-row-title-line">
+            <span class="drawer-row-title">${item.nameTc}</span>
+            <span class="enemy-faction-pill">${item.factionTc}</span>
+          </div>
+          ${spawnText ? `<div class="drawer-row-spawn">📍 ${spawnText}</div>` : `<div class="drawer-row-sub">${item.nameEn}</div>`}
         `;
-        card.appendChild(infoFrag);
-        card.addEventListener('click', () => {
-          this.closeCatalog();
-          this.onSelectEntity?.(`enemy:${item.id}`);
-        });
-        frag.appendChild(card);
+        row.appendChild(info);
+
+        const rightMeta = document.createElement('span');
+        rightMeta.className = `enemy-drop-badge${dropCount === 0 ? ' empty' : ''}`;
+        rightMeta.textContent = dropCount > 0 ? `掉落 ${dropCount}` : '圖鑑';
+        row.appendChild(rightMeta);
+
+        row.addEventListener('click', () => this._handleItemPick(`enemy:${item.id}`));
+        frag.appendChild(row);
         return;
       }
 
-      const card = document.createElement('div');
-      card.className = 'catalog-card';
+      if (this.activeCatalog === 'planets') {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'drawer-list-row row-planet';
+        const emblemKey = resolvePlanetEmblemKey(item.id, item.factionId);
+        const factionColor = FACTION_COLORS[emblemKey] || '#f2da9f';
+        const layerLabel = item.regionLayer === 'proxima' ? '九重天' : '始源星系';
+        const nodes = dataStore.getPlanetNodes(item.id);
+        row.innerHTML = `
+          <div class="drawer-row-thumb" style="color:${factionColor};">${getFactionSvgMarkup(emblemKey, 24)}</div>
+          <div class="drawer-row-main">
+            <div class="drawer-row-title-line">
+              <span class="drawer-row-title">${item.nameTc}</span>
+              <span class="drawer-row-tag">${layerLabel}</span>
+            </div>
+            <div class="drawer-row-sub">${item.nameEn} · ${item.factionTc || ''} · ${nodes.length} 節點</div>
+          </div>
+          <span class="drawer-row-meta">3D</span>
+        `;
+        row.addEventListener('click', () => this._handleItemPick(`planet:${item.id}`));
+        frag.appendChild(row);
+        return;
+      }
 
-      let imgHtml = '';
-      let subText = item.nameEn;
+      // Warframes / Weapons / Relics — Scannable Horizontal List Row
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = `drawer-list-row row-${this.activeCatalog}`;
+
+      let thumbHtml = '';
+      let subText = item.nameEn || '';
       let metaText = '';
       let entityKey = '';
 
       if (this.activeCatalog === 'warframes') {
         entityKey = `wf:${item.id}`;
-        imgHtml = item.imageName
+        thumbHtml = item.imageName
           ? `<img src="https://cdn.warframestat.us/img/${item.imageName}" loading="lazy" alt="${item.nameEn}" onerror="this.style.display='none'" />`
-          : `<div class="catalog-prime-placeholder"><span>✦</span><small>圖片同步中</small></div>`;
-        metaText = item.pendingStats ? '★ 新上架 Prime' : item.variantId === 'prime' ? `Prime · MR ${item.mr}` : `MR ${item.mr}`;
+          : `<span class="drawer-thumb-placeholder" style="color:var(--wf-gold-bright);">✦</span>`;
+        metaText = item.pendingStats ? '新 Prime' : item.variantId === 'prime' ? `Prime` : `MR ${item.mr}`;
       } else if (this.activeCatalog === 'weapons') {
         entityKey = `wpn:${item.id}`;
-        imgHtml = item.imageName
+        thumbHtml = item.imageName
           ? `<img src="https://cdn.warframestat.us/img/${item.imageName}" loading="lazy" alt="${item.nameEn}" onerror="this.style.display='none'" />`
-          : `<div class="catalog-prime-placeholder"><span>✦</span><small>圖片同步中</small></div>`;
+          : `<span class="drawer-thumb-placeholder" style="color:var(--wf-gold-bright);">⚔</span>`;
         subText = `${item.categoryTc} · ${item.typeTc}`;
-        metaText = item.pendingStats ? '★ 新上架 Prime' : `專精 ${item.mr} 段`;
+        metaText = item.maxLevelCap > 30 ? `Lv.${item.maxLevelCap}` : item.pendingStats ? '新 Prime' : `MR ${item.mr}`;
       } else if (this.activeCatalog === 'relics') {
         entityKey = `relic:${item.id}`;
-        imgHtml = `<img src="./assets/images/relics/${item.eraId}.png" loading="lazy" alt="${item.eraEn}" onerror="this.style.display='none'" />`;
-        subText = `${item.eraTc}遺物`;
+        thumbHtml = `<img src="./assets/images/relics/${item.eraId}.png" loading="lazy" alt="${item.eraEn}" onerror="this.style.display='none'" />`;
+        subText = `${item.eraTc}遺物 · ${item.rewards?.length || 0} 項獎勵`;
         metaText = item.statusTc;
       }
 
-      card.innerHTML = `
-        ${imgHtml}
-        <div class="catalog-card-title">${item.nameTc}</div>
-        <div class="catalog-card-sub">${subText}</div>
-        <div class="catalog-card-meta">${metaText}</div>
+      row.innerHTML = `
+        <div class="drawer-row-thumb">${thumbHtml}</div>
+        <div class="drawer-row-main">
+          <div class="drawer-row-title">${item.nameTc}</div>
+          <div class="drawer-row-sub">${subText}</div>
+        </div>
+        <span class="drawer-row-meta">${metaText}</span>
       `;
 
-      card.addEventListener('click', () => {
-        this.closeCatalog();
-        this.onSelectEntity?.(entityKey);
-      });
-      frag.appendChild(card);
+      row.addEventListener('click', () => this._handleItemPick(entityKey));
+      frag.appendChild(row);
     });
 
     if (filtered.length > limit) {
       const note = document.createElement('div');
-      note.style.cssText = 'grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:13px;padding:12px;';
-      note.textContent = `目前顯示前 ${limit} 筆，請輸入關鍵字或套用分類篩選縮小範圍（共 ${filtered.length} 筆）`;
+      note.style.cssText = 'grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:0.78rem;padding:10px;';
+      note.textContent = `目前顯示前 ${limit} 筆，請輸入關鍵字或篩選縮小範圍（共 ${filtered.length} 筆）`;
       frag.appendChild(note);
     }
 

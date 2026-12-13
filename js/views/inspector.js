@@ -11,58 +11,60 @@ const REFINEMENT_TABS = [
 
 export class InspectorView {
   constructor({
+    panelEl = null,
+    emblemEl = null,
+    kickerEl = null,
+    titleEl = null,
+    bodyEl = null,
+    footerEl = null,
     onNavigateEntity,
+    onSplitEntity,
     onFlyToPlanet,
     onFlyToNode,
     onToggleNodeCleared,
     onDeleteCustomNode,
     onOpenAddNodeModal,
     onOpenBuilder,
+    onRendered,
     onClose,
   }) {
-    this.panelEl = document.getElementById('inspector-panel');
-    this.emblemEl = document.getElementById('inspector-emblem');
-    this.kickerEl = document.getElementById('inspector-kicker');
-    this.titleEl = document.getElementById('inspector-title');
-    this.bodyEl = document.getElementById('inspector-body');
-    this.footerEl = document.getElementById('inspector-footer');
-    this.topRightEl = document.getElementById('hud-top-right');
+    this.panelEl = panelEl;
+    this.emblemEl = emblemEl;
+    this.kickerEl = kickerEl;
+    this.titleEl = titleEl;
+    this.bodyEl = bodyEl;
+    this.footerEl = footerEl;
 
     this.onNavigateEntity = onNavigateEntity;
+    this.onSplitEntity = onSplitEntity;
     this.onFlyToPlanet = onFlyToPlanet;
     this.onFlyToNode = onFlyToNode;
     this.onToggleNodeCleared = onToggleNodeCleared;
     this.onDeleteCustomNode = onDeleteCustomNode;
     this.onOpenAddNodeModal = onOpenAddNodeModal;
     this.onOpenBuilder = onOpenBuilder;
+    this.onRendered = onRendered;
     this.onClose = onClose;
 
     this.currentEntityKey = null;
     this.planetNodeFilter = 'all';
     this.planetNodeSearch = '';
     this.activeNodeId = null;
-
-    document.getElementById('btn-close-inspector').addEventListener('click', () => {
-      this.close();
-      this.onClose?.();
-    });
   }
 
   open() {
-    this.panelEl.classList.add('open');
-    this.panelEl.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('inspector-open');
+    this.panelEl?.classList.add('open');
+    this.panelEl?.setAttribute('aria-hidden', 'false');
   }
 
   close() {
-    this.panelEl.classList.remove('open');
-    this.panelEl.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('inspector-open');
+    this.panelEl?.classList.remove('open');
+    this.panelEl?.setAttribute('aria-hidden', 'true');
     this.currentEntityKey = null;
   }
 
   isOpen() {
-    return this.panelEl.classList.contains('open');
+    return Boolean(this.panelEl && !this.panelEl.classList.contains('is-minimized'));
   }
 
   formatLevels(levels) {
@@ -73,14 +75,14 @@ export class InspectorView {
 
   async showEntity(entityKey, { activeNodeId = null } = {}) {
     this.currentEntityKey = entityKey;
-    if (activeNodeId) this.activeNodeId = activeNodeId;
+    if (activeNodeId !== null) this.activeNodeId = activeNodeId;
 
     const record = await dataStore.getDetailedRecord(entityKey);
-    if (!record || !record.entity) return;
+    if (!record || !record.entity) return null;
 
     const { entity, detail } = record;
     this.open();
-    this.bodyEl.scrollTop = 0;
+    if (this.bodyEl) this.bodyEl.scrollTop = 0;
 
     switch (entity.type) {
       case 'planet':
@@ -115,17 +117,47 @@ export class InspectorView {
       default:
         this.renderGeneric(entity);
     }
+
+    this.onRendered?.(entity, detail);
+    return entity;
   }
 
   _makeChip(targetEntityKey, extraText = '') {
     const target = dataStore.getEntity(targetEntityKey);
     if (!target) return null;
+
+    const wrap = document.createElement('span');
+    wrap.className = `entity-chip-group chip-${target.type}`;
+
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `entity-chip chip-${target.type}`;
     btn.innerHTML = `<span>${target.nameTc}</span>${extraText ? `<span class="chip-meta">${extraText}</span>` : ''}`;
-    btn.addEventListener('click', () => this.onNavigateEntity?.(target.id));
-    return btn;
+    btn.addEventListener('click', (e) => {
+      if ((e.ctrlKey || e.metaKey) && this.onSplitEntity) {
+        e.stopPropagation();
+        this.onSplitEntity(target.id);
+      } else {
+        this.onNavigateEntity?.(target.id);
+      }
+    });
+    wrap.appendChild(btn);
+
+    if (this.onSplitEntity) {
+      const splitBtn = document.createElement('button');
+      splitBtn.type = 'button';
+      splitBtn.className = `entity-chip-split chip-${target.type}`;
+      splitBtn.title = `拆出「${target.nameTc}」為獨立浮動視窗`;
+      splitBtn.setAttribute('aria-label', `拆出 ${target.nameTc}`);
+      splitBtn.textContent = '⧉';
+      splitBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.onSplitEntity(target.id);
+      });
+      wrap.appendChild(splitBtn);
+    }
+
+    return wrap;
   }
 
   _renderGroupedNeighbors(entityKey, excludeRels = []) {
@@ -325,25 +357,25 @@ export class InspectorView {
     const nodesSec = document.createElement('section');
     nodesSec.className = 'section-block';
     nodesSec.innerHTML = `
-      <div class="section-label"><span>星區任務節點</span><span class="count-pill" id="ins-node-count">${nodes.length}</span></div>
+      <div class="section-label"><span>星區任務節點</span><span class="count-pill ins-node-count">${nodes.length}</span></div>
       <div class="search-input-wrap">
-        <input id="ins-node-search" class="wf-input" type="text" placeholder="篩選此星域節點或任務類型..." value="${this.planetNodeSearch}" autocomplete="off" />
-        <button id="ins-node-search-clear" class="search-clear-btn${this.planetNodeSearch ? '' : ' hidden'}" type="button" aria-label="清除節點搜尋" title="清除搜尋">✕</button>
+        <input class="wf-input ins-node-search" type="text" placeholder="篩選此星域節點或任務類型..." value="${this.planetNodeSearch}" autocomplete="off" />
+        <button class="search-clear-btn ins-node-search-clear${this.planetNodeSearch ? '' : ' hidden'}" type="button" aria-label="清除節點搜尋" title="清除搜尋">✕</button>
       </div>
-      <div class="filter-tabs" id="ins-node-filters">
+      <div class="filter-tabs ins-node-filters">
         <button type="button" class="filter-tab ${this.planetNodeFilter === 'all' ? 'active' : ''}" data-filter="all">全部</button>
         <button type="button" class="filter-tab ${this.planetNodeFilter === 'endless' ? 'active' : ''}" data-filter="endless">無盡</button>
         <button type="button" class="filter-tab ${this.planetNodeFilter === 'boss' ? 'active' : ''}" data-filter="boss">刺殺</button>
         <button type="button" class="filter-tab ${this.planetNodeFilter === 'openworld' ? 'active' : ''}" data-filter="openworld">自由探索/聚落</button>
         <button type="button" class="filter-tab ${this.planetNodeFilter === 'junction' ? 'active' : ''}" data-filter="junction">接合點</button>
       </div>
-      <div class="mission-nodes-list" id="ins-nodes-list"></div>
+      <div class="mission-nodes-list ins-nodes-list"></div>
     `;
     this.bodyEl.appendChild(nodesSec);
 
     const renderFilteredNodes = () => {
-      const listEl = document.getElementById('ins-nodes-list');
-      const countEl = document.getElementById('ins-node-count');
+      const listEl = nodesSec.querySelector('.ins-nodes-list');
+      const countEl = nodesSec.querySelector('.ins-node-count');
       if (!listEl) return;
 
       const q = this.planetNodeSearch.trim().toLowerCase();
@@ -421,8 +453,8 @@ export class InspectorView {
       });
     };
 
-    const nodeSearchInput = nodesSec.querySelector('#ins-node-search');
-    const nodeSearchClear = nodesSec.querySelector('#ins-node-search-clear');
+    const nodeSearchInput = nodesSec.querySelector('.ins-node-search');
+    const nodeSearchClear = nodesSec.querySelector('.ins-node-search-clear');
     nodeSearchInput.addEventListener('input', (e) => {
       this.planetNodeSearch = e.target.value;
       nodeSearchClear?.classList.toggle('hidden', !this.planetNodeSearch);
@@ -435,10 +467,10 @@ export class InspectorView {
       renderFilteredNodes();
       nodeSearchInput.focus();
     });
-    nodesSec.querySelectorAll('#ins-node-filters .filter-tab').forEach((btn) => {
+    nodesSec.querySelectorAll('.ins-node-filters .filter-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.planetNodeFilter = btn.dataset.filter;
-        nodesSec.querySelectorAll('#ins-node-filters .filter-tab').forEach((b) => b.classList.toggle('active', b === btn));
+        nodesSec.querySelectorAll('.ins-node-filters .filter-tab').forEach((b) => b.classList.toggle('active', b === btn));
         renderFilteredNodes();
       });
     });
@@ -465,13 +497,13 @@ export class InspectorView {
     }
 
     this.footerEl.innerHTML = `
-      <button type="button" class="wf-btn btn-ghost" id="btn-ins-open-graph">在關聯星雲開啟</button>
-      <button type="button" class="wf-btn btn-gold" id="btn-ins-add-node">＋ 新增農點標記</button>
+      <button type="button" class="wf-btn btn-ghost btn-ins-open-graph">在關聯星雲開啟</button>
+      <button type="button" class="wf-btn btn-gold btn-ins-add-node">＋ 新增農點標記</button>
     `;
-    this.footerEl.querySelector('#btn-ins-open-graph').addEventListener('click', () => {
+    this.footerEl.querySelector('.btn-ins-open-graph').addEventListener('click', () => {
       this.onNavigateEntity?.(`planet:${planet.id}`);
     });
-    this.footerEl.querySelector('#btn-ins-add-node').addEventListener('click', () => {
+    this.footerEl.querySelector('.btn-ins-add-node').addEventListener('click', () => {
       this.onOpenAddNodeModal?.(planet.id);
     });
   }
@@ -554,9 +586,9 @@ export class InspectorView {
     }
 
     this.footerEl.innerHTML = `
-      <button type="button" class="wf-btn btn-gold" id="btn-fly-node-3d" style="width:100%;">🌍 飛往 3D 星圖鎖定此節點</button>
+      <button type="button" class="wf-btn btn-gold btn-fly-node-3d" style="width:100%;">🌍 飛往 3D 星圖鎖定此節點</button>
     `;
-    this.footerEl.querySelector('#btn-fly-node-3d').addEventListener('click', () => {
+    this.footerEl.querySelector('.btn-fly-node-3d').addEventListener('click', () => {
       this.onFlyToNode?.(node.id, true);
     });
   }
@@ -620,9 +652,9 @@ export class InspectorView {
     this.bodyEl.appendChild(abSec);
 
     this.footerEl.innerHTML = `
-      <button type="button" class="wf-btn btn-gold" id="btn-ins-open-builder" style="width:100%;">🛠️ 進入「${wf.nameTc}」互動配卡模擬</button>
+      <button type="button" class="wf-btn btn-gold btn-ins-open-builder" style="width:100%;">🛠️ 進入「${wf.nameTc}」浮動配卡模擬</button>
     `;
-    this.footerEl.querySelector('#btn-ins-open-builder').addEventListener('click', () => {
+    this.footerEl.querySelector('.btn-ins-open-builder').addEventListener('click', () => {
       this.onOpenBuilder?.('warframe', wf.id);
     });
   }
@@ -662,9 +694,9 @@ export class InspectorView {
     if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
 
     this.footerEl.innerHTML = `
-      <button type="button" class="wf-btn btn-gold" id="btn-ins-open-builder" style="width:100%;">🛠️ 進入「${wpn.nameTc}」互動配卡模擬</button>
+      <button type="button" class="wf-btn btn-gold btn-ins-open-builder" style="width:100%;">🛠️ 進入「${wpn.nameTc}」浮動配卡模擬</button>
     `;
-    this.footerEl.querySelector('#btn-ins-open-builder').addEventListener('click', () => {
+    this.footerEl.querySelector('.btn-ins-open-builder').addEventListener('click', () => {
       this.onOpenBuilder?.('weapon', wpn.id);
     });
   }
@@ -688,41 +720,49 @@ export class InspectorView {
       </div>
       <section class="section-block">
         <div class="section-label"><span>精煉等級機率（點擊獎勵追蹤裝備）</span></div>
-        <div class="filter-tabs" id="ins-relic-refinements">
+        <div class="filter-tabs ins-relic-refinements">
           ${REFINEMENT_TABS.map(
             (t) => `<button type="button" class="filter-tab ${t.id === 'intact' ? 'active' : ''}" data-ref="${t.id}">${t.label}</button>`
           ).join('')}
         </div>
-        <div id="ins-relic-rewards" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div class="ins-relic-rewards" style="display:flex;flex-direction:column;gap:6px;"></div>
       </section>
     `;
 
     const renderRewards = () => {
-      const container = this.bodyEl.querySelector('#ins-relic-rewards');
+      const container = this.bodyEl.querySelector('.ins-relic-rewards');
       if (!container) return;
       container.innerHTML = '';
       relic.rewards.forEach((r) => {
         const chance = r.chances?.[activeRefinement] ?? r.chances?.intact ?? 0;
         const intactChance = r.chances?.intact ?? chance;
         const rarityClass = intactChance <= 2.5 ? 'rarity-rare' : intactChance <= 12 ? 'rarity-uncommon' : 'rarity-common';
+        const key = `item:${r.itemId}`;
+        const linked = Boolean(dataStore.getEntity(key));
         const row = document.createElement('div');
         row.className = `drop-row ${rarityClass}`;
         row.innerHTML = `
           <span class="drop-row-name">${r.nameTc}</span>
-          <span class="drop-row-chance">${chance}%</span>
+          <span class="drop-row-right">
+            <span class="drop-row-chance">${chance}%</span>
+            ${linked && this.onSplitEntity ? `<button type="button" class="drop-split-btn" title="拆出獨立浮動視窗">⧉</button>` : ''}
+          </span>
         `;
-        row.addEventListener('click', () => {
-          const key = `item:${r.itemId}`;
-          if (dataStore.getEntity(key)) this.onNavigateEntity?.(key);
-        });
+        if (linked) {
+          row.addEventListener('click', () => this.onNavigateEntity?.(key));
+          row.querySelector('.drop-split-btn')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.onSplitEntity(key);
+          });
+        }
         container.appendChild(row);
       });
     };
 
-    this.bodyEl.querySelectorAll('#ins-relic-refinements .filter-tab').forEach((btn) => {
+    this.bodyEl.querySelectorAll('.ins-relic-refinements .filter-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeRefinement = btn.dataset.ref;
-        this.bodyEl.querySelectorAll('#ins-relic-refinements .filter-tab').forEach((b) => b.classList.toggle('active', b === btn));
+        this.bodyEl.querySelectorAll('.ins-relic-refinements .filter-tab').forEach((b) => b.classList.toggle('active', b === btn));
         renderRewards();
       });
     });
@@ -759,18 +799,18 @@ export class InspectorView {
     let currentRank = mod.maxRank || 0;
     const polGlyph = getPolaritySvg(mod.polarityId, 15);
     this.bodyEl.innerHTML = `
-      <div id="ins-mod-card-host" style="max-width:225px;margin:0 auto;width:100%;"></div>
+      <div class="ins-mod-card-host" style="max-width:225px;margin:0 auto;width:100%;"></div>
       <div class="telemetry-strip">
         <div class="tele-cell"><span class="tele-label">極性</span><span class="tele-value" style="display:inline-flex;align-items:center;gap:5px;">${polGlyph}${POLARITY_LABELS[mod.polarityId] || mod.polarityId}</span></div>
         <div class="tele-cell"><span class="tele-label">容量範圍</span><span class="tele-value">${mod.baseDrain} → ${mod.baseDrain + mod.maxRank}</span></div>
         <div class="tele-cell"><span class="tele-label">最高等級</span><span class="tele-value">Rank ${mod.maxRank}</span></div>
       </div>
-      <div id="ins-mod-full-stats" class="detail-desc"></div>
+      <div class="ins-mod-full-stats detail-desc"></div>
     `;
 
     const renderInteractiveCard = () => {
-      const host = this.bodyEl.querySelector('#ins-mod-card-host');
-      const fullStatsEl = this.bodyEl.querySelector('#ins-mod-full-stats');
+      const host = this.bodyEl.querySelector('.ins-mod-card-host');
+      const fullStatsEl = this.bodyEl.querySelector('.ins-mod-full-stats');
       if (!host) return;
       host.innerHTML = '';
       const card = createModCardElement(mod, {
@@ -805,9 +845,9 @@ export class InspectorView {
     }
 
     this.footerEl.innerHTML = `
-      <button type="button" class="wf-btn btn-gold" id="btn-mod-open-builder" style="width:100%;">🛠️ 開啟配卡模擬器試裝 MOD</button>
+      <button type="button" class="wf-btn btn-gold btn-mod-open-builder" style="width:100%;">🛠️ 開啟浮動配卡模擬器試裝 MOD</button>
     `;
-    this.footerEl.querySelector('#btn-mod-open-builder').addEventListener('click', () => {
+    this.footerEl.querySelector('.btn-mod-open-builder').addEventListener('click', () => {
       this.onOpenBuilder?.(mod.slotGroup === 'warframe' ? 'warframe' : 'weapon', null);
     });
   }
@@ -825,8 +865,8 @@ export class InspectorView {
     this.kickerEl.textContent = `ARCANE // ${arcane.typeTc || arcane.typeEn || arcane.slotGroup.toUpperCase()}`;
     this.titleEl.textContent = arcane.nameTc;
 
-    this.bodyEl.innerHTML = `<div id="ins-arcane-card-host"></div>`;
-    const host = this.bodyEl.querySelector('#ins-arcane-card-host');
+    this.bodyEl.innerHTML = `<div class="ins-arcane-card-host"></div>`;
+    const host = this.bodyEl.querySelector('.ins-arcane-card-host');
     const card = createArcaneCardElement(arcane, { rank: arcane.maxRank });
     card.style.cursor = 'default';
     host.appendChild(card);
@@ -853,9 +893,9 @@ export class InspectorView {
     if (neighborsFrag) this.bodyEl.appendChild(neighborsFrag);
 
     this.footerEl.innerHTML = `
-      <button type="button" class="wf-btn btn-gold" id="btn-arc-open-builder" style="width:100%;">🛠️ 開啟配卡模擬器試裝賦能</button>
+      <button type="button" class="wf-btn btn-gold btn-arc-open-builder" style="width:100%;">🛠️ 開啟浮動配卡模擬器試裝賦能</button>
     `;
-    this.footerEl.querySelector('#btn-arc-open-builder').addEventListener('click', () => {
+    this.footerEl.querySelector('.btn-arc-open-builder').addEventListener('click', () => {
       this.onOpenBuilder?.(arcane.slotGroup === 'warframe' ? 'warframe' : 'weapon', null);
     });
   }
@@ -889,7 +929,7 @@ export class InspectorView {
           </div>`;
 
     this.bodyEl.innerHTML = `
-      <div id="ins-enemy-hero-host"></div>
+      <div class="ins-enemy-hero-host"></div>
       ${modDropNote}
       ${enemy.descTc ? `<div class="detail-desc">${enemy.descTc}</div>` : ''}
       <div class="stats-mini-grid">
@@ -901,7 +941,7 @@ export class InspectorView {
     `;
 
     // Real DE enemy portrait with automatic fallbackIconUrl
-    const heroHost = this.bodyEl.querySelector('#ins-enemy-hero-host');
+    const heroHost = this.bodyEl.querySelector('.ins-enemy-hero-host');
     if (heroHost && enemy.imageUrl) {
       const heroWrap = document.createElement('div');
       heroWrap.className = 'detail-hero';
@@ -1017,10 +1057,17 @@ export class InspectorView {
               : '';
           row.innerHTML = `
             <span class="drop-row-name">${typeTag}${d.nameTc}</span>
-            <span class="drop-row-chance">${eff > 0 ? `${eff}%` : '—'}</span>
+            <span class="drop-row-right">
+              <span class="drop-row-chance">${eff > 0 ? `${eff}%` : '—'}</span>
+              ${linked && this.onSplitEntity ? `<button type="button" class="drop-split-btn" title="拆出獨立浮動視窗">⧉</button>` : ''}
+            </span>
           `;
           if (linked) {
             row.addEventListener('click', () => this.onNavigateEntity?.(d.targetKey));
+            row.querySelector('.drop-split-btn')?.addEventListener('click', (e) => {
+              e.stopPropagation();
+              this.onSplitEntity(d.targetKey);
+            });
           }
           listEl.appendChild(row);
         });
